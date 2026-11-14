@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Fonds d'Entraide">
+  <defs>
+    <linearGradient id="fond" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1e2739" />
+      <stop offset="1" stop-color="#0b0d11" />
+    </linearGradient>
+    <linearGradient id="or" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f2d492" />
+      <stop offset="1" stop-color="#b98e36" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="120" fill="url(#fond)" />
+  <g fill="url(#or)">
+    <rect x="229.376" y="225.28" width="53.248" height="181.76000000000002" rx="26.624" />
+    <circle cx="256" cy="171.52" r="77.824" />
+    <circle cx="178.176" cy="244.736" r="60.416" />
+    <circle cx="333.824" cy="244.736" r="60.416" />
+  </g>
+</svg>

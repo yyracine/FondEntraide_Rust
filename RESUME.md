@@ -4,6 +4,8 @@
 > l'application, architecture, commandes de vérification, pièges connus et
 > prochaines étapes. La documentation de l'ancienne version Python est archivée
 > dans `docs/historique/`.
+>
+> Dernière mise à jour : 13 novembre 2026.
 
 ## 1. Le projet en une phrase
 
@@ -12,7 +14,7 @@ familles, 46 lignées, 391 familles, 599 membres), devenu une application de
 bureau Windows en Rust / Tauri 2, alimentée à l'origine par un classeur Excel
 de 54 feuilles.
 
-## 2. État au 11 novembre 2026
+## 2. État au 13 novembre 2026
 
 - **Portage terminé** : métier dans `core/`, coquille Tauri dans `src-tauri/`,
   interface dans `ui/`. L'ancienne application Python (Tkinter) a été retirée
@@ -22,14 +24,19 @@ de 54 feuilles.
   ventilation sur plusieurs années, reçu imprimable, arriérés par exercice,
   fiche et édition des membres, tarif mensuel, exports CSV, sauvegardes,
   restauration vérifiée, purge en deux clics, mode démonstration, aide intégrée
-  (guide + aide-mémoire A4) et installeur NSIS.
+  (guide + aide-mémoire A4), icône de l'application et installeur NSIS.
 - **Audit de sécurité passé**, trois correctifs appliqués : SQLite corrigé via
   `libsqlite3-sys` 0.39.1, neutralisation des formules dans les exports CSV,
   Content-Security-Policy à la place de `csp: null`. Détail dans la section
   « Sécurité » du README.
 - **Risques résiduels assumés** : installeur non signé (SmartScreen) et données
   non chiffrées au repos, protégées par la session Windows.
-- Branche `main` propre et synchronisée avec `origin`.
+- **Changement de poste (13 novembre)** : l'application installée ne trouvait
+  plus sa base ; le chemin est désormais résolu de façon portable (§4) et
+  l'installeur a été reconstruit avec le correctif et le nouveau logo (§12).
+- Branche `main` synchronisée avec `origin` au 11 novembre. Les modifications du
+  13 novembre — chemin de la base, logo, cette note — **ne sont pas encore
+  commitées**.
 
 ## 3. Architecture
 
@@ -40,6 +47,7 @@ de 54 feuilles.
 | `ui/` | Interface HTML/CSS/JS embarquée, sans bundler ni réseau |
 | `schema_v2.sql` | Schéma SQLite v2, embarqué dans le binaire |
 | `scripts/docs.mjs` | Génère `ui/aide/guide.html` depuis `GUIDE_UTILISATEUR.md` |
+| `scripts/logo.mjs` | Génère `ui/logo.svg` et les icônes `src-tauri/icons/` |
 | `tests/ui/fumee.mjs` | Test de fumée de l'interface avec un faux DOM |
 | `GUIDE_UTILISATEUR.md` | Mode d'emploi du caissier (source du guide intégré) |
 | `docs/historique/` | Documents de la version Python et de la migration |
@@ -55,6 +63,9 @@ Points structurants :
   dans `src-tauri/tauri.conf.json`.
 - `ui/aide/guide.html` est **généré** : modifier `GUIDE_UTILISATEUR.md`, puis
   lancer `node scripts/docs.mjs`. Ne jamais l'éditer à la main.
+- `src-tauri/icons/icon.png`, `src-tauri/icons/icon.ico` et `ui/logo.svg` sont
+  **générés** par `scripts/logo.mjs` (aucune dépendance) : modifier le dessin,
+  puis lancer `node scripts/logo.mjs`.
 - L'aide s'affiche dans une `iframe srcdoc` alimentée par la commande
   `lire_aide` ; les deux documents sont compilés dans le binaire.
 
@@ -66,7 +77,11 @@ cargo run -p fonds-app -- --demo
 ```
 
 Ordre de recherche de la base : variable `FONDS_DB`, puis `cotisations_v2.db`
-à côté de l'exécutable, puis la racine du projet. Sauvegardes dans
+à côté de l'exécutable, puis dans `%APPDATA%\bj.fonds.entraide` (le
+`app_data_dir` de Tauri), puis à la racine du dépôt pour un binaire lancé
+depuis les sources (candidate essayée seulement si le fichier existe, jamais
+montrée à l'utilisateur). Si aucun fichier n'existe, l'application n'en crée
+pas : elle affiche les deux emplacements où déposer la base. Sauvegardes dans
 `sauvegardes/`, exports dans `exports/`, à côté de la base ouverte. En
 démonstration, tout se passe dans `%TEMP%\fonds-entraide-demo.db`.
 
@@ -80,8 +95,8 @@ cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test -p fonds-core          # 40 tests : 5 unitaires, 21 acceptation,
                                   # 1 démo, 8 hiérarchie, 5 purge
-cargo test -p fonds-app           # 1 test : documents d'aide embarqués
-node tests/ui/fumee.mjs           # 110 appels Tauri simulés
+cargo test -p fonds-app           # 4 tests : aide embarquée, chemin de la base
+node tests/ui/fumee.mjs           # 110 appels Tauri simulés (Node requis)
 cargo build -p fonds-app
 ```
 
@@ -96,13 +111,33 @@ npm i --no-save --prefix target/tauri-cli/wrapper @tauri-apps/cli@2
 node target/tauri-cli/wrapper/node_modules/@tauri-apps/cli/tauri.js build
 ```
 
-Le build release prend une dizaine de minutes. Avec NSIS 3.13, le script généré
-échoue sur `NSISCOMCALL` : dans `target/release/nsis/x64/utils.nsh`, faire
-passer `"${shortcut}"` par `$R9` **avant chaque** `${IPersistFile::Load}`
-(`STGM_READ` **et** `STGM_READWRITE`) et `${IPersistFile::Save}`, puis relancer
-`%LOCALAPPDATA%\tauri\NSIS\makensis.exe` sur `installer.nsi` et copier
-`nsis-output.exe` vers `target/release/bundle/nsis/`. Ce dossier est régénéré à
-chaque build : le correctif est à refaire à chaque fois.
+Lancer sous l'environnement MSVC du §12 (sinon `link.exe` introuvable). Sur ce
+poste à 2 cœurs, une reconstruction complète en release prend **~2 h 30** :
+passer par un `.bat` en tâche de fond avec un journal, pas par une commande
+synchrone.
+
+Avec NSIS 3.13, `makensis` s'arrête sur
+`macro "NSISCOMCALL" requires 4 parameter(s), passed 6!` : les macros
+`SetLnkAppUserModelId`, `SetShortcutTarget` et `IsShortcutTarget` de
+`target/release/nsis/x64/utils.nsh` passent à `${IPersistFile::Load}` un chemin
+qui contient des espaces (le nom du produit). Contournement : recopier le chemin
+dans `$R9` avant **chaque** `${IPersistFile::Load}` (`STGM_READ` **et**
+`STGM_READWRITE`) et `${IPersistFile::Save}`, et passer `"$R9"` **avec ses
+guillemets** :
+
+```
+StrCpy $R9 "${shortcut}"
+${IPersistFile::Load} $1 '("$R9", ${STGM_READ})'
+```
+
+Les guillemets sont indispensables : sans eux la compilation passe, mais le
+`.lnk` ne se charge plus et la désinstallation laisse le raccourci du menu
+Démarrer derrière elle (constaté le 13 novembre). Même traitement pour
+`${IShellLink::SetPath}` avec `${target}`, via `$R8`. Puis relancer
+`%LOCALAPPDATA%\tauri\NSIS\makensis.exe installer.nsi` **depuis**
+`target/release/nsis/x64` et copier `nsis-output.exe` vers
+`target/release/bundle/nsis/Fonds d'Entraide_0.1.0_x64-setup.exe`. Ce dossier
+est régénéré à chaque build : le correctif est à refaire à chaque fois.
 
 Test d'installation sans toucher au poste :
 
@@ -110,9 +145,15 @@ Test d'installation sans toucher au poste :
 powershell -NoProfile -Command "Start-Process -FilePath '<installeur>' -ArgumentList '/S','/D=C:\Temp\fonds-test-install' -Wait"
 ```
 
-Git Bash avale le chemin `/D=` : passer par PowerShell. Vérifier que le
-SHA-256 de `fonds-app.exe` installé est celui de `target/release/fonds-app.exe`,
-puis désinstaller en silence.
+Git Bash avale le chemin `/D=` : passer par PowerShell. Si `powershell.exe` non
+élévé se bloque (constaté le 13 novembre), un `.bat` contenant
+`start /wait "" "<installeur>" /S /D=C:\Temp\fonds-test-install`, lancé par
+`cmd //c`, fait la même chose. Vérifier ensuite : code de sortie 0, `fonds-app.exe`
+installé de même SHA-256 que `target/release/fonds-app.exe`, raccourci du menu
+Démarrer créé, puis aucune `cotisations_v2.db` créée à côté de l'exécutable au
+premier lancement (le correctif doit refuser un chemin inexistant). Désinstaller
+en silence et vérifier que le dossier **et** le raccourci disparaissent : si le
+raccourci reste, c'est le signe du patch NSIS sans guillemets (§6).
 
 ## 7. Sécurité — fait et à confirmer
 
@@ -153,12 +194,17 @@ fonctionne, puis enregistrer un versement.
 
 ## 10. Prochaines étapes
 
-1. Confirmer à l'écran l'aide, l'impression et un encaissement après la CSP.
-2. Signer l'installeur si l'application est diffusée par téléchargement
+1. Committer les modifications du 13 novembre (chemin de la base, logo,
+   `RESUME.md`, `README.md`) et pousser sur `origin`.
+2. Installer `Fonds d'Entraide_0.1.0_x64-setup.exe` sur le poste et déposer
+   `cotisations_v2.db` (et `sauvegardes\`) à côté de `fonds-app.exe` ou dans
+   `%APPDATA%\bj.fonds.entraide` (§4).
+3. Confirmer à l'écran l'aide, l'impression et un encaissement après la CSP.
+4. Signer l'installeur si l'application est diffusée par téléchargement
    (procédure et limites dans le README, section « Signature numérique »).
-3. Chiffrer la base au repos seulement si une exigence le demande : cela impose
+5. Chiffrer la base au repos seulement si une exigence le demande : cela impose
    une gestion de mot de passe et de récupération.
-4. Éventuellement, un index court dans `docs/historique/`.
+6. Éventuellement, un index court dans `docs/historique/`.
 
 ## 11. Dépôt
 
@@ -167,3 +213,79 @@ fonctionne, puis enregistrer un versement.
   sécurité du README, `aad505e` retrait de l'application Python, `dc2339d`
   correctifs de sécurité, `8f824e8` aide intégrée.
 - Aucun fichier de données nominatives n'a jamais été commité.
+
+## 12. État du poste — toolchain installée (13 novembre 2026)
+
+**Motif.** Changement de poste : l'application installée ne trouvait plus la
+base. Corrigé dans `src-tauri/src/main.rs` (voir §4), compilé, testé, et
+l'installeur a été reconstruit puis vérifié (« Reconstruit le 13 novembre »
+ci-dessous).
+
+**Installé sur le poste.**
+
+- `rustup` + `rustc`/`cargo` 1.100.0, profil minimal avec `rustfmt` et `clippy`,
+  dans `%USERPROFILE%\.cargo\bin` (le PATH utilisateur a été mis à jour).
+- Visual Studio 2022 Build Tools, charge `VCTools` : MSVC **14.44.35207**
+  complet (`VC\Tools\MSVC\14.44.35207\bin` et `lib`).
+- SDK Windows **10.0.26100.0** : complet (`Lib\10.0.26100.0\um\x64` : 482
+  fichiers, `dbghelp.lib` présent). L'installation interrompue a été reprise et
+  terminée.
+- Node.js **26.13.1** (`C:\Program Files\nodejs`), installé après coup :
+  `tests/ui/fumee.mjs` et le CLI Tauri par npm sont utilisables.
+
+**Vérifié le 13 novembre** (machine à 2 cœurs : ~25 min pour le cœur, ~1 h pour
+l'application) :
+
+- `cargo fmt --all --check` : OK ;
+- `cargo test -p fonds-core` : 40 tests, 0 échec (5 unitaires, 21 acceptation,
+  1 démo, 8 hiérarchie, 5 purge) ;
+- `cargo test -p fonds-app` : 4 tests, 0 échec (les 3 ajoutés couvrent le chemin
+  de la base) ;
+- `cargo clippy --workspace --all-targets -- -D warnings` : OK ;
+- `node tests/ui/fumee.mjs` : OK (110 appels Tauri simulés).
+
+**Pièges rencontrés, à ne pas revivre.**
+
+- `vcvars64.bat` échoue (`vswhere.exe` introuvable : l'installateur VS n'est
+  pas complet). Contournement utilisé :
+  `%TEMP%\fonds-toolchain\build_test.bat` fixe `PATH`, `INCLUDE` et `LIB`
+  directement sur MSVC 14.44.35207 et le SDK 10.0.26100.0, puis lance cargo.
+- Git Bash expose un `link.exe` MSYS qui masque celui de MSVC : sans
+  `VC\Tools\MSVC\14.44.35207\bin\Hostx64\x64` en **tête** de `PATH`, rustc
+  appelle le mauvais `link` (« extra operand »).
+- L'installateur VS ne se relance pas tant qu'une instance tourne
+  (« Another instance is running », mutex `DevdivInstallerUI`) ; ses journaux
+  sont dans `%TEMP%\dd_installer_*.log` et `%TEMP%\dd_setup_*.log`.
+- Le SDK s'installe par `winsdksetup.exe`, présent dans
+  `C:\ProgramData\Microsoft\VisualStudio\Packages\Win11SDK_10.0.26100,version=10.0.26100.18,productarch=neutral\`.
+  C'est lui qui avait été interrompu : sa reprise a complété `dbghelp.lib`.
+- L'élévation UAC est fragile : plusieurs invites ont été annulées, ce qui tue
+  l'installateur en cours de route. Rester devant l'écran pendant l'opération.
+- Sans `node`, `node scripts/docs.mjs`, `node tests/ui/fumee.mjs` et le CLI
+  Tauri par npm sont indisponibles ; Node 26.13.1 a depuis été installé, et
+  `cargo install tauri-cli --locked` reste le repli.
+
+**Reconstruit le 13 novembre (après-midi).**
+
+- Build release complet : ~2 h 30, `target/release/fonds-app.exe` du 13/11 à
+  13:02 (nouvel icône compris).
+- NSIS : `NSISCOMCALL` contourné comme au §6, `makensis` OK (seul avertissement :
+  `LangString "choowHowToInstall"` absente de la table française, sans effet).
+- Installeur : `Fonds d'Entraide_0.1.0_x64-setup.exe`, 2 801 073 o,
+  SHA-256 `f7ddfc05b64d73cb574d265349763559978afbc09f07fc7257372394cc4457aa`.
+- Installation silencieuse dans `C:\Temp\fonds-test-install` : code 0, raccourci
+  du menu Démarrer créé, `fonds-app.exe` installé de même empreinte que
+  `target/release/fonds-app.exe` (`33078a80…52b47d0`).
+- Lancement depuis le dossier d'installation : le processus démarre et **aucune
+  base vide n'est créée** (`cotisations_v2.db` absent) — le correctif du chemin
+  refuse bien d'ouvrir un chemin inexistant.
+- Désinstallation silencieuse : code 0, dossier, raccourci et entrée de
+  désinstallation supprimés, `%APPDATA%\bj.fonds.entraide` non créé.
+
+**Reste à faire.** Rien pour l'installeur. La vérification à l'écran de la CSP
+(§7 : Aide → guide → Imprimer) n'est toujours pas faite.
+
+**Rappel pour l'utilisateur, sans rebuild.** L'application déjà installée
+retrouve ses données si `cotisations_v2.db` (et `sauvegardes\`) sont copiés à
+côté de `fonds-app.exe`, en général
+`%LOCALAPPDATA%\Programs\Fonds d'Entraide\`.

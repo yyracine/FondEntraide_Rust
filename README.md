@@ -149,6 +149,11 @@ Le `fonds-app.exe` installé doit avoir le même SHA-256 que
 avant d'avoir fini : laissez quelques secondes avant de constater la
 disparition des raccourcis et de la clé de registre.
 
+Sur un poste neuf, l'application ne crée aucune base : si `cotisations_v2.db`
+n'est ni à côté de l'exécutable ni dans `%APPDATA%\bj.fonds.entraide`, le
+bandeau indique ces deux emplacements. Copier la base et le dossier
+`sauvegardes/` suffit à retrouver les données.
+
 ### Signature numérique et SmartScreen
 
 Un installeur non signé déclenche « Windows a protégé votre PC » :

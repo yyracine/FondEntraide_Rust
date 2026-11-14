@@ -66,9 +66,10 @@ body {
 .pastille {
   width: 40px;
   height: 40px;
+  flex: none;
   border-radius: 12px;
-  background: linear-gradient(145deg, var(--accent) 0%, #8a6a22 100%);
-  box-shadow: 0 0 0 1px rgba(217, 178, 95, 0.35), var(--ombre);
+  object-fit: contain;
+  box-shadow: 0 0 0 1px rgba(217, 178, 95, 0.25), var(--ombre);
 }
 
 h1 {

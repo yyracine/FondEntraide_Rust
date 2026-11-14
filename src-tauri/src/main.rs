@@ -3,7 +3,7 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use fonds_core::rusqlite::Connection;
@@ -45,18 +45,31 @@ impl Etat {
             };
         }
 
-        let chemin = chemin_base();
-        let base = match db::ouvrir(&chemin) {
-            Ok(con) => Ok(Mutex::new(con)),
-            Err(erreur) => Err(format!(
-                "Base introuvable ou illisible : {} — {erreur}",
-                chemin.display()
-            )),
-        };
-        Etat {
-            base,
-            demo: false,
-            chemin,
+        match chemin_base() {
+            Some(chemin) => {
+                let base = match db::ouvrir(&chemin) {
+                    Ok(con) => Ok(Mutex::new(con)),
+                    Err(erreur) => Err(format!(
+                        "Base introuvable ou illisible : {} — {erreur}",
+                        chemin.display()
+                    )),
+                };
+                Etat {
+                    base,
+                    demo: false,
+                    chemin,
+                }
+            }
+            // Aucun fichier : on n'ouvre rien. SQLite créerait une base vide,
+            // puis refuserait le schéma 0 par un message incompréhensible.
+            None => Etat {
+                base: Err(base_absente()),
+                demo: false,
+                chemin: emplacements_utilisateur()
+                    .into_iter()
+                    .next()
+                    .unwrap_or_else(|| PathBuf::from(NOM_BASE)),
+            },
         }
     }
 
@@ -85,28 +98,84 @@ fn chemin_demo() -> (PathBuf, bool) {
     (chemin, neuve)
 }
 
+/// Nom du fichier de base ouvert par l'application.
+const NOM_BASE: &str = "cotisations_v2.db";
+
+/// Dossier de données de l'utilisateur : `%APPDATA%\bj.fonds.entraide`, le
+/// même que `app_data_dir` de Tauri (identifiant de `tauri.conf.json`). Il ne
+/// dépend ni du poste de compilation ni du dossier d'installation : après une
+/// réinstallation, la base y est retrouvée.
+fn dossier_donnees() -> Option<PathBuf> {
+    std::env::var_os("APPDATA").map(|appdata| PathBuf::from(appdata).join("bj.fonds.entraide"))
+}
+
+/// Emplacements visibles par l'utilisateur, dans l'ordre de préférence :
+/// 1. à côté de l'exécutable (installation portable, copie par clé USB) ;
+/// 2. le dossier de données de l'utilisateur.
+fn emplacements_utilisateur() -> Vec<PathBuf> {
+    let mut emplacements = Vec::new();
+
+    if let Some(dossier) = std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(Path::to_path_buf))
+    {
+        emplacements.push(dossier.join(NOM_BASE));
+    }
+
+    if let Some(dossier) = dossier_donnees() {
+        emplacements.push(dossier.join(NOM_BASE));
+    }
+
+    emplacements
+}
+
+/// Tous les emplacements essayés. La racine du dépôt ne sert qu'au binaire
+/// lancé depuis les sources (`cargo run`, `target/release/fonds-app.exe`) :
+/// sur un autre poste elle ne désigne rien, et le message d'absence ne la
+/// montre donc jamais.
+fn emplacements_essayes() -> Vec<PathBuf> {
+    let mut emplacements = emplacements_utilisateur();
+    if let Some(racine) = Path::new(env!("CARGO_MANIFEST_DIR")).parent() {
+        emplacements.push(racine.join(NOM_BASE));
+    }
+    emplacements
+}
+
+/// Premier emplacement qui désigne un fichier réellement présent.
+fn premier_fichier(emplacements: Vec<PathBuf>) -> Option<PathBuf> {
+    emplacements.into_iter().find(|candidat| candidat.is_file())
+}
+
 /// Ordre de recherche de la base :
 /// 1. variable d'environnement `FONDS_DB` (tests, base partagée) ;
-/// 2. fichier posé à côté de l'exécutable (installation) ;
-/// 3. racine du projet (développement).
-fn chemin_base() -> PathBuf {
+/// 2. le premier emplacement existant de `emplacements_essayes`.
+///
+/// `None` quand aucun fichier n'est présent : l'application ne doit pas en
+/// créer un vide au passage.
+fn chemin_base() -> Option<PathBuf> {
     if let Some(chemin) = std::env::var_os("FONDS_DB") {
-        return PathBuf::from(chemin);
+        return Some(PathBuf::from(chemin));
     }
 
-    if let Ok(exe) = std::env::current_exe() {
-        if let Some(dossier) = exe.parent() {
-            let candidat = dossier.join("cotisations_v2.db");
-            if candidat.exists() {
-                return candidat;
-            }
-        }
-    }
+    premier_fichier(emplacements_essayes())
+}
 
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .map(|racine| racine.join("cotisations_v2.db"))
-        .unwrap_or_else(|| PathBuf::from("cotisations_v2.db"))
+/// Message d'absence : il nomme les emplacements exacts où déposer le fichier,
+/// au lieu de laisser l'utilisateur deviner après un changement de poste.
+fn base_absente() -> String {
+    let emplacements: Vec<String> = emplacements_utilisateur()
+        .iter()
+        .map(|candidat| format!("« {} »", candidat.display()))
+        .collect();
+    if emplacements.is_empty() {
+        return format!(
+            "Base introuvable : le fichier {NOM_BASE} est absent du dossier de l'application."
+        );
+    }
+    format!(
+        "Base introuvable : copiez le fichier {NOM_BASE} dans {} puis relancez l'application.",
+        emplacements.join(" ou dans ")
+    )
 }
 
 #[tauri::command]
@@ -529,5 +598,49 @@ mod tests {
             .contains("Fonds d'Entraide"));
         assert!(contenu_aide("guide").unwrap().contains("Guide du caissier"));
         assert!(contenu_aide("inconnu").is_err());
+    }
+
+    #[test]
+    fn un_chemin_absent_n_est_jamais_retenu() {
+        let dossier = std::env::temp_dir().join("fonds-chemin-test");
+        let _ = std::fs::remove_dir_all(&dossier);
+        std::fs::create_dir_all(&dossier).expect("dossier de test");
+        let base = dossier.join(NOM_BASE);
+
+        assert_eq!(
+            premier_fichier(vec![base.clone()]),
+            None,
+            "un fichier absent ne doit pas être ouvert : SQLite en créerait un vide"
+        );
+
+        std::fs::write(&base, b"").expect("fichier de test");
+        assert_eq!(premier_fichier(vec![base.clone()]), Some(base.clone()));
+
+        let _ = std::fs::remove_dir_all(&dossier);
+    }
+
+    #[test]
+    fn le_message_d_absence_nomme_le_fichier_et_un_dossier() {
+        let message = base_absente();
+        assert!(
+            message.contains(NOM_BASE),
+            "nom du fichier attendu : {message}"
+        );
+        assert!(
+            message.contains("copiez"),
+            "message actionnable : {message}"
+        );
+    }
+
+    #[test]
+    fn le_dossier_de_donnees_suit_l_identifiant_de_l_application() {
+        // Hors Windows, `%APPDATA%` est absent : la fonction ne propose rien.
+        if let Some(dossier) = dossier_donnees() {
+            assert!(
+                dossier.ends_with("bj.fonds.entraide"),
+                "dossier inattendu : {}",
+                dossier.display()
+            );
+        }
     }
 }
