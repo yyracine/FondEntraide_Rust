@@ -5,7 +5,7 @@
 > prochaines étapes. La documentation de l'ancienne version Python est archivée
 > dans `docs/historique/`.
 >
-> Dernière mise à jour : 13 novembre 2026.
+> Dernière mise à jour : 14 novembre 2026.
 
 ## 1. Le projet en une phrase
 
@@ -14,7 +14,7 @@ familles, 46 lignées, 391 familles, 599 membres), devenu une application de
 bureau Windows en Rust / Tauri 2, alimentée à l'origine par un classeur Excel
 de 54 feuilles.
 
-## 2. État au 13 novembre 2026
+## 2. État au 14 novembre 2026
 
 - **Portage terminé** : métier dans `core/`, coquille Tauri dans `src-tauri/`,
   interface dans `ui/`. L'ancienne application Python (Tkinter) a été retirée
@@ -34,9 +34,11 @@ de 54 feuilles.
 - **Changement de poste (13 novembre)** : l'application installée ne trouvait
   plus sa base ; le chemin est désormais résolu de façon portable (§4) et
   l'installeur a été reconstruit avec le correctif et le nouveau logo (§12).
-- Branche `main` synchronisée avec `origin` au 11 novembre. Les modifications du
-  13 novembre — chemin de la base, logo, cette note — **ne sont pas encore
-  commitées**.
+- Branche `main` synchronisée avec `origin` au 13 novembre ; commit `b81f9c5`
+  poussé (correctif du chemin, logo, documentation).
+- **Application installée sur le poste (14 novembre)** : installeur NSIS posé,
+  `cotisations_v2.db` déposée à côté de l'exécutable, aide, impression et
+  encaissement vérifiés à l'écran.
 
 ## 3. Architecture
 
@@ -159,9 +161,10 @@ raccourci reste, c'est le signe du patch NSIS sans guillemets (§6).
 
 Fait : `rusqlite` 0.41.1 / `libsqlite3-sys` 0.39.1 (RUSTSEC-2026-0459),
 neutralisation des formules CSV (`=`, `+`, `@`, `-` suivi d'une expression),
-CSP restrictive. Reste à confirmer à l'écran, car aucun test statique ne couvre
-la CSP : ouvrir **Aide**, vérifier que le guide s'affiche et que **Imprimer**
-fonctionne, puis enregistrer un versement.
+CSP restrictive. Le dernier point ouvert — la CSP, qu'aucun test statique ne
+couvre — a été confirmé à l'écran le 14 novembre 2026 sur l'application
+installée : **Aide** affiche le guide, **Imprimer** fonctionne et un versement
+s'enregistre.
 
 ## 8. Règles métier et conventions à ne pas casser
 
@@ -194,24 +197,28 @@ fonctionne, puis enregistrer un versement.
 
 ## 10. Prochaines étapes
 
-1. Committer les modifications du 13 novembre (chemin de la base, logo,
-   `RESUME.md`, `README.md`) et pousser sur `origin`.
-2. Installer `Fonds d'Entraide_0.1.0_x64-setup.exe` sur le poste et déposer
-   `cotisations_v2.db` (et `sauvegardes\`) à côté de `fonds-app.exe` ou dans
-   `%APPDATA%\bj.fonds.entraide` (§4).
-3. Confirmer à l'écran l'aide, l'impression et un encaissement après la CSP.
-4. Signer l'installeur si l'application est diffusée par téléchargement
+Fait le 14 novembre : commit et push (`b81f9c5`), installation de l'installeur
+avec sa base, vérification à l'écran de l'aide, de l'impression et d'un
+encaissement.
+
+Restent des décisions optionnelles :
+
+1. Signer l'installeur si l'application est diffusée par téléchargement
    (procédure et limites dans le README, section « Signature numérique »).
-5. Chiffrer la base au repos seulement si une exigence le demande : cela impose
+2. Chiffrer la base au repos seulement si une exigence le demande : cela impose
    une gestion de mot de passe et de récupération.
-6. Éventuellement, un index court dans `docs/historique/`.
+3. Éventuellement, un index court dans `docs/historique/`.
+
+Les axes d'amélioration proposés le 14 novembre, à exploiter dans la semaine,
+sont détaillés au §13.
 
 ## 11. Dépôt
 
 - `origin` : https://github.com/yyracine/FondEntraide_Rust.git, branche `main`.
-- Derniers commits : `920f1cb` archive des documents Python, `f76debf` section
-  sécurité du README, `aad505e` retrait de l'application Python, `dc2339d`
-  correctifs de sécurité, `8f824e8` aide intégrée.
+- Derniers commits : `b81f9c5` chemin de la base portable et logo, `7ec1d82`
+  mise à jour du RESUME, `920f1cb` archive des documents Python, `f76debf`
+  section sécurité du README, `aad505e` retrait de l'application Python,
+  `dc2339d` correctifs de sécurité, `8f824e8` aide intégrée.
 - Aucun fichier de données nominatives n'a jamais été commité.
 
 ## 12. État du poste — toolchain installée (13 novembre 2026)
@@ -282,10 +289,147 @@ l'application) :
 - Désinstallation silencieuse : code 0, dossier, raccourci et entrée de
   désinstallation supprimés, `%APPDATA%\bj.fonds.entraide` non créé.
 
-**Reste à faire.** Rien pour l'installeur. La vérification à l'écran de la CSP
-(§7 : Aide → guide → Imprimer) n'est toujours pas faite.
+**Reste à faire.** Rien : installeur reconstruit et vérifié, application
+installée avec sa base, aide et impression confirmées à l'écran le 14 novembre.
 
 **Rappel pour l'utilisateur, sans rebuild.** L'application déjà installée
 retrouve ses données si `cotisations_v2.db` (et `sauvegardes\`) sont copiés à
 côté de `fonds-app.exe`, en général
 `%LOCALAPPDATA%\Programs\Fonds d'Entraide\`.
+
+## 13. Axes d'amélioration (proposés le 14 novembre 2026)
+
+Constat de départ : le socle est sain — WAL, `PRAGMA integrity_check` et
+`foreign_key_check` au démarrage, vues `v_paiements_incoherents` et
+`v_affectations_depassement`, restauration vérifiée avant écriture, rotation des
+sauvegardes. Les manques sont dans l'exploitation, pas dans le métier.
+
+Chaque axe indique le **pourquoi** (ancré dans le code), l'**effort** (ordre de
+grandeur) et le **fini quand** (critère vérifiable). Les efforts supposent ce
+poste à 2 cœurs, build release ~2 h 30. Les lettres repèrent les axes d'une
+session à l'autre ; elles ne suivent pas l'ordre de lecture — **K**, ajouté
+après coup, est rangé avec les axes de pérennité.
+
+### Priorité 1 — à faire d'abord
+
+**A. Journal de diagnostic.** `src-tauri/src/main.rs` n'écrit aucun journal
+(`eprintln!`, `log::`) : en cas d'incident chez un utilisateur, il n'y a rien à
+lire. Ajouter `%APPDATA%\bj.fonds.entraide\journal.log` (rotation à 1 Mo), y
+tracer le démarrage, le chemin de la base trouvée et les emplacements essayés,
+les erreurs de commande, puis un bouton **Exporter un diagnostic** joignant
+version, chemin de base, chemins essayés et dernières lignes.
+*Effort* : faible, ~1 jour. *Fini quand* : le fichier existe après un lancement
+et le bouton produit une archive lisible sans l'application.
+
+**B. Mises à jour automatiques.** L'incident de novembre vient d'une copie
+installée restée sur l'ancien code. Utiliser `tauri-plugin-updater` avec un
+`latest.json` signé publié sur GitHub Releases ; prérequis : une paire de clés
+d'update, distincte de la signature Authenticode. Vérifier au lancement, proposer
+la mise à jour, ne jamais l'imposer.
+*Effort* : ~1 jour après la signature. *Fini quand* : une version 0.1.1 publiée
+est proposée à une 0.1.0 installée, et refusée si la signature ne correspond pas.
+
+**C. Sauvegarde automatique et rappel.** `core/src/sauvegardes.rs` fait déjà la
+rotation ; seul le déclencheur manque — tout est manuel. Copie automatique à la
+fermeture (ou au premier lancement du jour) et bandeau « dernière sauvegarde :
+il y a N jours » au-delà d'un seuil.
+*Effort* : faible. *Fini quand* : une journée d'utilisation produit une
+sauvegarde sans clic, et le bandeau apparaît sur une base sans sauvegarde
+récente.
+
+### Priorité 2 — confort du caissier
+
+**D. Raccourcis clavier.** `ui/app.js` ne gère aucun `keydown` : tout passe par
+la souris alors que la saisie est répétitive. `Ctrl+F` recherche globale,
+`Ctrl+Entrée` encaisser, `Échap` annuler la feuille ouverte, `F2` éditer le
+membre, `Ctrl+P` reçu. Ne pas intercepter une saisie en cours dans un champ.
+*Effort* : faible, très rentable. *Fini quand* : chaque raccourci est couvert
+par `tests/ui/fumee.mjs` et documenté au §2 du guide.
+
+**E. État de caisse imprimable.** Les totaux existent, mais aucun document de
+« recettes du jour / de la semaine / de l'exercice » ventilé par clan et par
+mode de paiement — le champ `mode` (`core/src/domaine.rs`) est sous-exploité.
+Reprendre la mise en page A4 du reçu et de l'aide-mémoire.
+*Effort* : moyen. *Fini quand* : l'état s'imprime depuis l'application et ses
+totaux rejoignent ceux des compteurs à l'écran.
+
+**F. Fiche de relance des arriérés.** Les arriérés sont calculés mais rien ne
+les met en forme pour relancer : liste par grande famille (nom, téléphone, mois
+dus, montant), imprimable ou exportable en CSV.
+*Effort* : faible-moyen, réutilise l'existant. *Fini quand* : la fiche ne
+contient que des membres réellement en retard, montants vérifiés par un test.
+
+### Priorité 3 — pérennité
+
+**G. Migrations de schéma.** `core/src/db.rs` refuse tout `user_version`
+différent de 2 : la première évolution du schéma rendrait toutes les bases
+existantes illisibles. Introduire des migrations versionnées, avec sauvegarde
+automatique avant application et refus net si la base est plus récente que le
+binaire.
+*Effort* : moyen. *Fini quand* : une base v2 migre vers la version suivante
+sans perte, et un test couvre ce chemin.
+
+**H. Version visible et signature.** Afficher la version (et l'exercice courant)
+en pied d'interface évite les doutes au téléphone ; signer l'installeur supprime
+l'avertissement SmartScreen (procédure dans le README, section « Signature
+numérique »).
+*Effort* : faible pour la version, administratif pour la signature.
+
+**K. Emplacement des données.** `chemin_base()` privilégie aujourd'hui le
+dossier de l'exécutable : sur une installation NSIS `currentUser`, la base vit
+donc typiquement dans `%LOCALAPPDATA%\Programs\Fonds d'Entraide\`, mêlée aux
+fichiers de l'application. Vérifié dans `installer.nsi` : une désinstallation
+n'efface que `fonds-app.exe` et `uninstall.exe`, puis `RMDir $INSTDIR` — qui
+échoue sans rien détruire dès que le `.db` est présent. D'où deux défauts : un
+dossier fantôme laissé après désinstallation, et des données qu'un nettoyage
+manuel du dossier « Programmes » emporterait.
+
+Cible : privilégier `%APPDATA%\bj.fonds.entraide` pour les bases nouvelles,
+garder la lecture du dossier de l'exécutable pour compatibilité, et offrir un
+bouton **Déplacer les données vers le dossier utilisateur** qui ferme la base,
+la copie par l'API de sauvegarde SQLite (WAL compris), vérifie l'intégrité à
+destination puis bascule le chemin. Pour les installations existantes : au
+premier lancement, si une base est à côté de l'exécutable et aucune dans
+`%APPDATA%`, **proposer** le déplacement, jamais l'imposer.
+*Effort* : moyen. *Fini quand* : une installation neuve crée sa base dans
+`%APPDATA%`, une installation existante se déplace en un clic avec des
+compteurs identiques avant et après, et une désinstallation ne laisse plus de
+dossier fantôme.
+
+> À ne pas confondre avec le partage entre postes : même après K, il n'y a
+> toujours aucune fusion possible entre deux bases divergentes. La base du
+> caissier reste l'unique source de vérité pendant les essais.
+
+### Priorité 4 — qualité interne
+
+**I. Tests de la coquille Tauri.** 4 tests seulement dans `cargo test -p
+fonds-app`, alors que `src-tauri/src/main.rs` expose 31 commandes ; le cœur (40
+tests) et l'interface (test de fumée) sont mieux couverts. Ajouter des tests
+d'intégration sur une base temporaire exerçant les commandes principales :
+encaisser, supprimer un paiement, exporter, purger, créer/renommer/supprimer un
+nœud.
+*Effort* : moyen, très rentable avant toute évolution du schéma.
+
+**J. Thème clair.** L'interface est sombre uniquement (`color-scheme: dark`) ;
+une permanence en plein jour gagnerait à un thème clair. À ne faire que si le
+besoin se confirme : c'est de la finition sur ~1 200 lignes de CSS.
+
+### Ordre conseillé dans la semaine
+
+1. **A** (journal) puis **C** (sauvegarde auto) : petits, immédiats, ils
+   sécurisent l'exploitation sans toucher au métier.
+2. **D** (raccourcis) : gain quotidien pour le caissier, risque faible.
+3. **I** (tests Tauri) avant **G** (migrations) et **K** (emplacement des
+   données) : on ne migre pas un schéma qu'on ne sait pas tester, et on ne
+déplace pas des données qu'on ne sait pas vérifier.
+4. **B** (mises à jour) et **E**/**F** (états imprimés) selon le temps restant.
+
+### Hors périmètre, assumé
+
+Multi-utilisateurs avec rôles, chiffrement au repos, version web, ORM :
+complexité disproportionnée pour un caissier, un poste, des données familiales.
+Le chiffrement reste une décision conditionnée à une exigence explicite (§10).
+
+> Les chiffres de couverture cités ci-dessus (40 tests cœur, 4 tests app,
+> 31 commandes) sont ceux du 14 novembre 2026 : les réactualiser au fil de
+> l'avancement.

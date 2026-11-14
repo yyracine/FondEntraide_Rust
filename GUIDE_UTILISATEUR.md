@@ -4,10 +4,11 @@ Ce guide décrit l'application telle qu'elle se présente : encaisser un
 versement, imprimer un reçu, sauvegarder, restaurer, purger. Il s'adresse à la
 personne qui tient la caisse, pas au développeur.
 
-> **À retenir avant tout** : vos données vivent dans un seul fichier, à côté de
-> l'application (`cotisations_v2.db`). Une copie de sauvegarde
-> (`sauvegardes/`) et les exports CSV (`exports/`) sont également stockés là.
-> Rien ne part sur Internet.
+> **À retenir avant tout** : vos données vivent dans un seul fichier,
+> `cotisations_v2.db`, rangé à côté de l'application ou dans votre dossier de
+> données Windows (section 12). Une copie de sauvegarde (`sauvegardes/`) et les
+> exports CSV (`exports/`) sont stockés au même endroit. Rien ne part sur
+> Internet.
 
 ---
 
@@ -229,7 +230,7 @@ copie de sécurité indiquée dans le message.
 
 | Élément | Emplacement |
 |---|---|
-| Base de données | `cotisations_v2.db`, à côté de l'application |
+| Base de données | `cotisations_v2.db`, à côté de l'application, ou dans `%APPDATA%\bj.fonds.entraide` (voir section 13) |
 | Sauvegardes (5 max) | `sauvegardes/cotisations_AAAA-MM-JJ_HH-MM-SS.db` |
 | Exports CSV | `exports/<liste>_AAAA-MM-JJ_HH-MM-SS.csv` |
 | Démonstration | fichier temporaire `fonds-entraide-demo.db` |
@@ -240,7 +241,71 @@ clé USB ou un disque externe suffit pour une copie hors du poste.
 
 ---
 
-## 13. En cas de problème
+## 13. Installer une nouvelle version sans perdre vos données
+
+Mettre à jour l'application remplace **le programme**, jamais vos saisies :
+celles-ci vivent dans un fichier à part. Bien menée, une réinstallation ne
+demande ni export ni import — on rouvre l'application et tout est là.
+
+### Avant d'installer
+
+1. **Sauvegardes → Sauvegarder maintenant**. La copie est écrite puis vérifiée
+   sur place.
+2. Copiez le dossier `sauvegardes/` sur une clé USB. C'est votre filet de
+   sécurité si le poste tombe en panne pendant l'opération.
+3. **Fermez l'application** : la fenêtre, pas seulement le bouton réduire.
+
+### Où se trouve votre fichier
+
+Deux emplacements possibles. L'application les essaie **dans cet ordre** et
+s'arrête au premier fichier trouvé :
+
+| Ordre | Emplacement | Cas |
+|---|---|---|
+| 1 | à côté de `fonds-app.exe`, en général `C:\Users\<vous>\AppData\Local\Programs\Fonds d'Entraide\` | installation normale |
+| 2 | `C:\Users\<vous>\AppData\Roaming\bj.fonds.entraide\` | fichier rangé là volontairement |
+
+Si les deux contiennent un `cotisations_v2.db`, c'est **celui de la ligne 1**
+qui est ouvert, et l'autre est ignoré. C'est pourquoi déposer une sauvegarde
+dans le second dossier peut ne rien changer à l'écran : vérifiez d'abord lequel
+existe.
+
+### Installer
+
+1. Lancez le nouvel installeur. Il remplace le programme au même endroit ; il
+   n'efface ni `cotisations_v2.db`, ni `sauvegardes/`, ni `exports/`.
+2. Rouvrez l'application : la liste des membres et les compteurs du haut
+   doivent être exactement ceux d'avant. Il n'y a rien d'autre à faire.
+
+### Sur un autre poste, ou si la base n'est pas retrouvée
+
+1. Installez la nouvelle version, puis **Sauvegardes → Restaurer** la copie
+   rapportée sur la clé USB. L'application la vérifie **avant** d'écrire et
+   prend une copie de sécurité au passage.
+2. Comparez les compteurs avec ceux que vous aviez notés avant l'opération.
+
+Si l'écran affiche « Base introuvable », le fichier n'est dans aucun des deux
+dossiers ci-dessus : placez-le à l'emplacement n° 1, ou restaurez une copie.
+
+### Trois précautions
+
+- **Ne copiez jamais `cotisations_v2.db` pendant que l'application est
+    ouverte.** Elle écrit en continu dans des fichiers annexes (`-wal`, `-shm`)
+  et la copie serait incomplète : des saisies récentes manqueraient. Utilisez
+  **Sauvegarder maintenant**, ou fermez l'application et copiez les trois
+  fichiers ensemble.
+- **Une seule caisse à la fois.** Deux postes qui saisissent en parallèle
+  produisent deux bases différentes qu'aucune commande ne sait réunir : il
+  faudrait en choisir une et perdre l'autre. Pour essayer une nouvelle version,
+  servez-vous de la **Démonstration**, ou travaillez sur une copie de la base.
+- **Si un message parle de « schéma »** (« schéma incompatible : version 3
+  trouvée, 2 attendue »), la version installée ne sait pas lire ce fichier :
+  revenez à l'ancienne version et signalez-le à la personne qui développe
+  l'application. Votre base n'est pas abîmée, rien n'a été modifié.
+
+---
+
+## 14. En cas de problème
 
 | Message | Que faire |
 |---|---|
@@ -249,9 +314,12 @@ clé USB ou un disque externe suffit pour une copie hors du poste.
 | « Aucun exercice ouvert : impossible d'imputer le versement. » | Aucun exercice ne couvre la date : vérifier les exercices. |
 | « Suppression impossible : … » | Le nœud ou le membre a des enfants ou des versements : les traiter d'abord. |
 | « Copie abîmée » / « schéma … attendu » | Cette copie n'est pas restaurable : en choisir une autre, plus récente. |
-| « Base introuvable ou illisible » | Vérifier que `cotisations_v2.db` est bien à côté de l'exécutable, ou restaurer une copie. |
+| « Base introuvable ou illisible » | Vérifier l'emplacement du fichier (section 13), ou restaurer une copie. |
+| « schéma incompatible : version X trouvée, Y attendue » | La version installée ne sait pas lire cette base : revenir à l'ancienne version. La base est intacte. |
 
----## 14. Fin de journée — la check-list
+---
+
+## 15. Fin de journée — la check-list
 
 1. Les versements de la journée sont saisis (compteurs cohérents en haut).
 2. **Sauvegardes → Sauvegarder maintenant**.
