@@ -673,7 +673,7 @@ mod tests {
         let chiffres = montant.abs().to_string();
         let mut sortie = String::new();
         for (rang, chiffre) in chiffres.char_indices() {
-            if rang > 0 && (chiffres.len() - rang) % 3 == 0 {
+            if rang > 0 && (chiffres.len() - rang).is_multiple_of(3) {
                 sortie.push(' ');
             }
             sortie.push(chiffre);

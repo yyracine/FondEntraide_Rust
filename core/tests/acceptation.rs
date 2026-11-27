@@ -1665,3 +1665,217 @@ fn les_membres_de_l_historique_n_ont_pas_de_droit_d_adhesion() {
     assert_eq!(alertes.len(), 1, "alertes inattendues : {alertes:?}");
     assert!(alertes[0].contains("au-delà du dû"));
 }
+
+// ------------------------------------------------------------------
+//  19. Cas limites des règles d'argent : année charnière, sortie,
+//      trou d'exercice, montant juste.
+// ------------------------------------------------------------------
+
+/// Inscription au milieu de décembre : le mois d'adhésion compte entier, donc
+/// les six mois majorés vont de décembre à mai et changent d'année au passage.
+/// L'exercice 2027 est créé au tarif de 1 000 F, mais ce membre y paie 2 000 F
+/// jusqu'en mai : c'est le tarif de sa fiche qui décide, pas celui du fichier.
+#[test]
+fn une_inscription_de_decembre_paie_le_tarif_majore_jusqu_en_mai() {
+    let b = base();
+    let mut con = ouvrir(&b);
+    let exercice = id_exercice(&con, "2026-01-01").expect("exercice 2026 migré");
+    let fiche = fiche_inscrite(premiere_famille(&con), "ZZCHAR", "2026-12-15");
+    let membre = membres::enregistrer(&mut con, &fiche).expect("inscription");
+
+    let paiement = ventilation::ventiler(
+        &mut con,
+        membre,
+        exercice,
+        10_000,
+        jour(2026, 12, 20),
+        "especes",
+    )
+    .expect("droit, décembre puis 2027");
+    let lignes: Vec<(i32, u32, i64, bool)> = paiement
+        .affectations
+        .iter()
+        .map(|v| (v.annee, v.mois, v.montant, v.adhesion))
+        .collect();
+    assert_eq!(
+        lignes,
+        vec![
+            (2026, 0, 2_000, true),
+            (2026, 12, 2_000, false),
+            (2027, 1, 2_000, false),
+            (2027, 2, 2_000, false),
+            (2027, 3, 2_000, false),
+        ],
+        "le droit d'abord, puis le mois d'adhésion au tarif majoré"
+    );
+
+    let anticipe = id_exercice(&con, "2027-01-01").expect("exercice 2027 ouvert");
+    let suivant = ventilation::ventiler(
+        &mut con,
+        membre,
+        anticipe,
+        5_000,
+        jour(2026, 12, 21),
+        "especes",
+    )
+    .expect("avril, mai puis juin");
+    let mois: Vec<(i32, u32, i64)> = suivant
+        .affectations
+        .iter()
+        .map(|v| (v.annee, v.mois, v.montant))
+        .collect();
+    assert_eq!(
+        mois,
+        vec![(2027, 4, 2_000), (2027, 5, 2_000), (2027, 6, 1_000)],
+        "six mois majorés : décembre à mai ; juin revient au tarif normal"
+    );
+}
+
+/// Un membre sorti en juin n'est plus cotisant en 2027 : le surplus d'un
+/// versement ne doit pas partir en anticipation, il est refusé.
+#[test]
+fn un_membre_sorti_ne_paie_rien_apres_sa_sortie() {
+    let b = base();
+    let mut con = ouvrir(&b);
+    let exercice = id_exercice(&con, "2026-01-01").expect("exercice 2026 migré");
+    let membre = creer_membre(
+        &con,
+        premiere_famille(&con),
+        "ZZPARTI",
+        Some("2026-01-01"),
+        Some("2026-06-15"),
+    );
+
+    // Janvier à juin : six mois dus, 6 000 F. Les 4 000 F restants n'ont plus
+    // d'échéance, ni en 2026 ni en 2027.
+    match ventilation::ventiler(
+        &mut con,
+        membre,
+        exercice,
+        10_000,
+        jour(2026, 10, 1),
+        "especes",
+    ) {
+        Err(Erreur::Reliquat(total, reste)) => assert_eq!((total, reste), (10_000, 4_000)),
+        autre => panic!("attendu Reliquat, obtenu {autre:?}"),
+    }
+
+    assert!(
+        id_exercice(&con, "2027-01-01").is_none(),
+        "un sortant ne fait ouvrir aucun exercice"
+    );
+    let paiements: i64 = con
+        .query_row(
+            "SELECT COUNT(*) FROM paiements WHERE membre_id = ?1",
+            params![membre],
+            |l| l.get(0),
+        )
+        .unwrap();
+    assert_eq!(paiements, 0, "aucune écriture");
+}
+
+/// Sorti avant l'exercice choisi : aucune échéance ne le concerne, et rien ne
+/// s'écrit (pas même un exercice).
+#[test]
+fn un_membre_sorti_avant_l_exercice_n_a_aucune_echeance() {
+    let b = base();
+    let mut con = ouvrir(&b);
+    let exercice = id_exercice(&con, "2026-01-01").expect("exercice 2026 migré");
+    let membre = creer_membre(
+        &con,
+        premiere_famille(&con),
+        "ZZSORTI",
+        Some("2025-01-01"),
+        Some("2025-12-31"),
+    );
+
+    assert!(matches!(
+        ventilation::ventiler(
+            &mut con,
+            membre,
+            exercice,
+            1_000,
+            jour(2026, 2, 1),
+            "especes"
+        ),
+        Err(Erreur::AucuneEcheance)
+    ));
+    assert!(id_exercice(&con, "2027-01-01").is_none(), "aucun exercice");
+}
+
+/// Exercices non contigus : si 2027 manque, la cascade saute l'année absente
+/// au lieu de l'inventer, et l'anticipation part après le dernier exercice.
+#[test]
+fn un_trou_d_exercice_n_invente_pas_l_annee_manquante() {
+    let b = base();
+    let con = ouvrir(&b);
+    let exercice = id_exercice(&con, "2026-01-01").expect("exercice 2026 migré");
+    creer_exercice(
+        &con,
+        "Campagne 2028",
+        jour(2028, 1, 1),
+        jour(2028, 12, 31),
+        1_000,
+    )
+    .expect("exercice 2028 ajouté");
+    let membre = creer_membre(
+        &con,
+        premiere_famille(&con),
+        "ZZTROU",
+        Some("2026-01-01"),
+        None,
+    );
+
+    // 2026 + 2028 : vingt-quatre mois dus, 24 000 F. Rien à anticiper.
+    let plan = ventilation::plan_ventilation(&con, membre, exercice, 24_000, jour(2026, 2, 1))
+        .expect("plan");
+    assert_eq!(plan.reliquat, 0);
+    assert!(
+        plan.annees_a_creer.is_empty(),
+        "2027 n'existe pas : rien à ouvrir, la cascade saute le trou"
+    );
+    assert_eq!(plan.affectations.len(), 24);
+    assert_eq!(
+        (plan.affectations[12].annee, plan.affectations[12].mois),
+        (2028, 1),
+        "après décembre 2026 vient janvier 2028, sans 2027 entre les deux"
+    );
+    assert_eq!(
+        (plan.affectations[23].annee, plan.affectations[23].mois),
+        (2028, 12)
+    );
+}
+
+/// Le montant juste tombe pile : aucun exercice ouvert. Un franc de plus part
+/// en anticipation d'un an, au lieu d'être refusé.
+#[test]
+fn le_montant_exact_du_du_n_ouvre_aucun_exercice() {
+    let b = base();
+    let con = ouvrir(&b);
+    let exercice = id_exercice(&con, "2026-01-01").expect("exercice 2026 migré");
+    let membre = creer_membre(
+        &con,
+        premiere_famille(&con),
+        "ZZJUSTE",
+        Some("2026-01-01"),
+        None,
+    );
+
+    let juste = ventilation::plan_ventilation(&con, membre, exercice, 12_000, jour(2026, 1, 2))
+        .expect("plan");
+    assert_eq!((juste.ventile, juste.reliquat), (12_000, 0));
+    assert_eq!(juste.affectations.len(), 12);
+    assert!(
+        juste.annees_a_creer.is_empty(),
+        "le compte est juste : pas d'anticipation"
+    );
+
+    let surplus = ventilation::plan_ventilation(&con, membre, exercice, 12_001, jour(2026, 1, 2))
+        .expect("plan");
+    assert_eq!((surplus.ventile, surplus.reliquat), (12_001, 0));
+    assert_eq!(
+        surplus.annees_a_creer,
+        vec![2027],
+        "un franc de trop ouvre l'année suivante, il n'est pas refusé"
+    );
+}

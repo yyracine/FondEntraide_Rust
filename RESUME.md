@@ -105,8 +105,8 @@ l'exécutable, et ferme l'application avant de reconstruire l'installeur.
 ```
 cargo +stable-x86_64-pc-windows-msvc fmt --all --check
 cargo +stable-x86_64-pc-windows-gnu clippy --workspace --all-targets -- -D warnings
-cargo +stable-x86_64-pc-windows-gnu test -p fonds-core   # 51 tests : 8 unitaires,
-                                                         # 29 acceptation, 1 démo,
+cargo +stable-x86_64-pc-windows-gnu test -p fonds-core   # 56 tests : 8 unitaires,
+                                                         # 34 acceptation, 1 démo,
                                                          # 8 hiérarchie, 5 purge
 cargo +stable-x86_64-pc-windows-gnu test -p fonds-app    # 5 tests : les deux
                                                          # documents embarqués, le

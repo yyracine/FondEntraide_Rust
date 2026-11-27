@@ -1,5 +1,5 @@
 use chrono::{Datelike, Months, NaiveDate};
-use rusqlite::{params, Connection};
+use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::adhesions;
 use crate::domaine::{
@@ -201,9 +201,30 @@ pub fn ventiler_iso(
     ventiler(con, membre_id, exercice_id, total, date, mode)
 }
 
+/// Clé `AAAAMM` des sept premiers caractères d'une date ISO : un mois se
+/// compare en entier, sans regarder le jour (le 15 mars, c'est mars).
+fn cle_mois(date: &str) -> Result<i32, Erreur> {
+    let mut morceaux = date.split('-');
+    let annee: i32 = morceaux
+        .next()
+        .and_then(|annee| annee.parse().ok())
+        .ok_or_else(|| Erreur::DateInvalide(date.to_string()))?;
+    let mois: i32 = morceaux
+        .next()
+        .and_then(|mois| mois.parse().ok())
+        .ok_or_else(|| Erreur::DateInvalide(date.to_string()))?;
+    Ok(annee * 100 + mois)
+}
+
 /// Mois d'un exercice qui n'existe pas encore, avec le tarif **du membre** :
 /// un membre encore dans ses six mois majorés paie 2 000 F en janvier 2027
 /// même si l'exercice est créé au tarif de 1 000 F.
+///
+/// Les bornes du membre s'appliquent comme dans `dues_impayees` : une personne
+/// sortie en juin, pas encore entrée ou inactive n'a rien à payer sur une année
+/// qui n'existe pas encore. Sans ce filtre, une anticipation ouvrait l'exercice
+/// suivant pour quelqu'un qui n'y cotise pas, et l'écriture des affectations
+/// butait ensuite sur la clé étrangère.
 fn mois_futurs(
     con: &Connection,
     membre_id: i64,
@@ -214,24 +235,43 @@ fn mois_futurs(
     let fin = NaiveDate::parse_from_str(&prochain.date_fin, "%Y-%m-%d")
         .map_err(|_| Erreur::DateInvalide(prochain.date_fin.clone()))?;
 
+    let bornes: Option<(String, Option<String>, Option<String>)> = con
+        .query_row(
+            "SELECT statut, date_entree, date_sortie FROM membres WHERE id = ?1",
+            params![membre_id],
+            |l| Ok((l.get(0)?, l.get(1)?, l.get(2)?)),
+        )
+        .optional()?;
+    let Some((statut, entree, sortie)) = bornes else {
+        return Ok(Vec::new());
+    };
+    if statut != "actif" {
+        return Ok(Vec::new());
+    }
+    let depuis = entree.as_deref().map(cle_mois).transpose()?;
+    let jusqu = sortie.as_deref().map(cle_mois).transpose()?;
+
     let mut dues = Vec::new();
     let mut curseur = NaiveDate::from_ymd_opt(debut.year(), debut.month(), 1)
         .ok_or_else(|| Erreur::DateInvalide(prochain.date_debut.clone()))?;
     while curseur <= fin {
-        let majore = adhesions::mois_majore(con, membre_id, curseur.year(), curseur.month())?;
-        let date = if curseur < debut { debut } else { curseur };
-        dues.push(Due {
-            echeance_id: None,
-            annee: curseur.year(),
-            mois: curseur.month(),
-            date,
-            adhesion: false,
-            reste: if majore {
-                adhesions::MENSUEL_MAJORE
-            } else {
-                prochain.montant_mensuel
-            },
-        });
+        let cle = curseur.year() * 100 + curseur.month() as i32;
+        if depuis.is_none_or(|depuis| cle >= depuis) && jusqu.is_none_or(|jusqu| cle <= jusqu) {
+            let majore = adhesions::mois_majore(con, membre_id, curseur.year(), curseur.month())?;
+            let date = if curseur < debut { debut } else { curseur };
+            dues.push(Due {
+                echeance_id: None,
+                annee: curseur.year(),
+                mois: curseur.month(),
+                date,
+                adhesion: false,
+                reste: if majore {
+                    adhesions::MENSUEL_MAJORE
+                } else {
+                    prochain.montant_mensuel
+                },
+            });
+        }
         curseur = curseur
             .checked_add_months(Months::new(1))
             .ok_or_else(|| Erreur::DateInvalide(prochain.date_fin.clone()))?;
