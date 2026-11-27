@@ -50,6 +50,7 @@ de 54 feuilles.
 | `schema_v2.sql` | Schéma SQLite v2, embarqué dans le binaire |
 | `scripts/docs.mjs` | Génère `ui/aide/guide.html` depuis `GUIDE_UTILISATEUR.md` |
 | `scripts/logo.mjs` | Génère `ui/logo.svg` et les icônes `src-tauri/icons/` |
+| `scripts/aide-memoire.sh` | Imprime `aide-memoire.pdf` depuis `aide-memoire.html` et contrôle la page |
 | `scripts/verifier.sh` | Enchaîne fmt, clippy, tests et fumée UI (`./scripts/verifier.sh`) |
 | `tests/ui/fumee.mjs` | Test de fumée de l'interface avec un faux DOM |
 | `GUIDE_UTILISATEUR.md` | Mode d'emploi du caissier (source du guide intégré) |
@@ -69,6 +70,12 @@ Points structurants :
 - `src-tauri/icons/icon.png`, `src-tauri/icons/icon.ico` et `ui/logo.svg` sont
   **générés** par `scripts/logo.mjs` (aucune dépendance) : modifier le dessin,
   puis lancer `node scripts/logo.mjs`.
+- `aide-memoire.pdf` est **généré** depuis `aide-memoire.html` :
+  `./scripts/aide-memoire.sh` imprime la feuille avec Edge sans fenêtre, puis
+  vérifie qu'elle tient sur une page A4 et qu'elle cite les règles (adhésion,
+  anticipation, refus d'un versement trop gros). Edge inscrit la date
+  d'impression dans le fichier : le PDF ne sera jamais identique à l'octet,
+  seulement à la page.
 - L'aide s'affiche dans une `iframe srcdoc` alimentée par la commande
   `lire_aide` ; les deux documents sont compilés dans le binaire.
 
