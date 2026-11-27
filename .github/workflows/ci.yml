@@ -1,0 +1,58 @@
+name: Vérifications
+
+# Les mêmes contrôles que `scripts/verifier.sh`, sur une machine neuve :
+# formatage, clippy, tests du cœur et de la coquille, test de fumée de
+# l'interface. Le passage par `target-clippy/` du script local n'a pas lieu
+# d'être ici : aucune application ouverte ne verrouille `target/`.
+#
+# Windows et non Linux : l'application est livrée en Windows, la coquille
+# s'y compile sans bibliothèque système supplémentaire (WebKitGTK, GTK), et
+# c'est la toolchain MSVC qui sert de référence.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Une poussée qui en remplace une autre annule la vérification précédente.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  verifications:
+    name: Vérifications
+    runs-on: windows-latest
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v7
+
+      - name: Installer Rust (rustfmt, clippy)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      # Après Rust : la clé du cache porte sur les toolchains installées.
+      - name: Cache de compilation
+        uses: Swatinem/rust-cache@v2
+
+      - name: Formatage
+        run: cargo fmt --all --check
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Tests du cœur
+        run: cargo test -p fonds-core
+
+      - name: Tests de la coquille
+        run: cargo test -p fonds-app
+
+      - name: Fumée de l'interface
+        run: node tests/ui/fumee.mjs
