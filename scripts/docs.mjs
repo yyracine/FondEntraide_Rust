@@ -1,10 +1,9 @@
-//! Prépare les documents affichés par l'application :
+//! Prépare le guide affiché par l'application :
 //!
-//! - `ui/aide/aide-memoire.html` : copie de la feuille A4, servie telle quelle ;
 //! - `ui/aide/guide.html` : `GUIDE_UTILISATEUR.md` converti en page lisible.
 //!
-//! Les sources restent à la racine du dépôt : la feuille imprimable et le guide
-//! Markdown. Relancer après toute modification :
+//! La feuille A4 (`aide-memoire.html`, à la racine) n'est pas convertie : le
+//! binaire l'embarque telle quelle. Relancer après toute modification du guide :
 //!
 //!     node scripts/docs.mjs
 
