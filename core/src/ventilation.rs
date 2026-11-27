@@ -28,14 +28,18 @@ const DU_MEMBRE: &str = "CASE
 /// peut anticiper l'année suivante, pas dix ans.
 const ANTICIPATION_MAX: usize = 1;
 
-/// Un dû encore ouvert : le droit d'adhésion (`echeance_id = None`) ou un
-/// mois d'exercice.
+/// Un dû encore ouvert : le droit d'adhésion ou un mois d'exercice.
+///
+/// `est_adhesion` est explicite : un mois d'un exercice **pas encore créé**
+/// n'a pas non plus d'`echeance_id`, et le confondre avec le droit ferait
+/// afficher « Droit d'adhésion » sur des mois anticipés.
 struct Due {
     echeance_id: Option<i64>,
     annee: i32,
     mois: u32,
     date: NaiveDate,
     reste: i64,
+    est_adhesion: bool,
 }
 
 fn allouer(dues: &[Due], reste: &mut i64, affectations: &mut Vec<Ventilation>) {
@@ -50,7 +54,7 @@ fn allouer(dues: &[Due], reste: &mut i64, affectations: &mut Vec<Ventilation>) {
                 annee: due.annee,
                 mois: due.mois,
                 montant: part,
-                adhesion: due.echeance_id.is_none(),
+                adhesion: due.est_adhesion,
             });
             *reste -= part;
         }
@@ -80,6 +84,7 @@ fn dues_impayees(con: &Connection, membre_id: i64, exercice_id: i64) -> Result<V
             mois: 0,
             date: jour,
             reste,
+            est_adhesion: true,
         });
     }
 
@@ -131,6 +136,7 @@ fn dues_impayees(con: &Connection, membre_id: i64, exercice_id: i64) -> Result<V
             mois,
             date: jour,
             reste,
+            est_adhesion: false,
         });
     }
     Ok(dues)
@@ -221,6 +227,7 @@ fn mois_futurs(
             annee: curseur.year(),
             mois: curseur.month(),
             date,
+            est_adhesion: false,
             reste: if majore {
                 adhesions::MENSUEL_MAJORE
             } else {

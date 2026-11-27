@@ -1491,6 +1491,20 @@ fn un_versement_anticipe_l_annee_suivante() {
         None,
     );
 
+    // L'aperçu annonce la création et ne confond pas les mois de l'exercice
+    // à venir avec le droit d'adhésion : leur échéance n'existe pas encore.
+    let plan = ventilation::plan_ventilation(&con, membre, exercice, 10_000, jour(2026, 12, 5))
+        .expect("plan");
+    assert_eq!(plan.annees_a_creer, vec![2027]);
+    assert!(
+        plan.affectations.iter().all(|v| !v.adhesion),
+        "un mois anticipé n'est pas un droit d'adhésion"
+    );
+    assert_eq!(
+        (plan.affectations[1].annee, plan.affectations[1].mois),
+        (2027, 1)
+    );
+
     let paiement = ventilation::ventiler(
         &mut con,
         membre,
@@ -1500,6 +1514,11 @@ fn un_versement_anticipe_l_annee_suivante() {
         "especes",
     )
     .expect("10 000 F : décembre puis janvier à septembre 2027");
+
+    assert!(
+        paiement.affectations.iter().all(|v| !v.adhesion),
+        "aucune part du reçu n'est un droit d'adhésion"
+    );
 
     let mois: Vec<(i32, u32, i64)> = paiement
         .affectations

@@ -1739,6 +1739,15 @@ async function encaisser() {
       membreCourant = { ...membreCourant, ...aJour };
       majSoldes(membreCourant);
     }
+
+    // Une anticipation peut avoir créé l'exercice suivant : les puces doivent
+    // le proposer aussitôt. On relit la liste sans changer l'exercice affiché,
+    // sinon un encaissement sur 2025 ramènerait l'écran sur 2026.
+    etat.exercices = await invoke("exercices");
+    dessinerAnnees();
+    dessinerAnneesFeuille();
+    majEntetes();
+
     await chargerResume();
   } catch (erreur) {
     $("note").textContent = String(erreur);
