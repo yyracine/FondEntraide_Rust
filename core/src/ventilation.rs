@@ -474,6 +474,12 @@ pub fn historique_paiements(
 /// se corriger), mais le **numéro de reçu reste consommé** — `sequences`
 /// n'est jamais décrémenté, donc un reçu supprimé ne peut pas être réattribué
 /// à un autre versement.
+///
+/// L'exercice créé par une anticipation **reste en place**, même s'il ne
+/// contient plus aucun versement. Le supprimer emporterait ses échéances, et
+/// avec elles les affectations d'autres versements ; une campagne ouverte ne
+/// se referme donc pas parce qu'un versement est annulé : ses douze mois
+/// vides attendent le versement suivant.
 pub fn supprimer_paiement(con: &mut Connection, paiement_id: i64) -> Result<(), Erreur> {
     let tx = con.transaction()?;
 

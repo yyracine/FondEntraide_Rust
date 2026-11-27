@@ -1526,6 +1526,73 @@ fn un_versement_anticipe_l_annee_suivante() {
     );
 }
 
+/// Annuler le versement qui a ouvert l'exercice d'avance ne referme pas la
+/// campagne : l'exercice orphelin est conservé, avec ses douze mois vides, et
+/// accueille le versement suivant.
+#[test]
+fn annuler_l_anticipation_conserve_l_exercice_ouvert() {
+    let b = base();
+    let mut con = ouvrir(&b);
+    let exercice = id_exercice(&con, "2026-01-01").expect("exercice 2026 migré");
+    let membre = creer_membre(
+        &con,
+        premiere_famille(&con),
+        "ZZORPHELIN",
+        Some("2026-12-01"),
+        None,
+    );
+
+    let paiement = ventilation::ventiler(
+        &mut con,
+        membre,
+        exercice,
+        10_000,
+        jour(2026, 12, 5),
+        "especes",
+    )
+    .expect("décembre puis 2027");
+    let anticipe = id_exercice(&con, "2027-01-01").expect("exercice 2027 créé");
+
+    ventilation::supprimer_paiement(&mut con, paiement.id).expect("annulation");
+
+    assert_eq!(
+        id_exercice(&con, "2027-01-01"),
+        Some(anticipe),
+        "l'exercice ouvert par l'anticipation reste en place"
+    );
+    let echeances: i64 = con
+        .query_row(
+            "SELECT COUNT(*) FROM echeances WHERE exercice_id = ?1",
+            params![anticipe],
+            |l| l.get(0),
+        )
+        .unwrap();
+    assert_eq!(echeances, 12, "ses douze mois restent disponibles");
+    let paiements: i64 = con
+        .query_row(
+            "SELECT COUNT(*) FROM paiements WHERE membre_id = ?1",
+            params![membre],
+            |l| l.get(0),
+        )
+        .unwrap();
+    assert_eq!(paiements, 0, "le versement, lui, a bien disparu");
+
+    // L'exercice conservé n'est pas une coquille vide : le versement suivant y
+    // entre normalement, dès janvier 2027.
+    let suivant = ventilation::ventiler(
+        &mut con,
+        membre,
+        anticipe,
+        1_000,
+        jour(2026, 12, 6),
+        "especes",
+    )
+    .expect("versement sur l'exercice conservé");
+    assert_eq!(suivant.affectations.len(), 1);
+    assert_eq!(suivant.affectations[0].annee, 2027);
+    assert_eq!(suivant.affectations[0].mois, 1);
+}
+
 #[test]
 fn un_versement_au_dela_du_du_connu_est_refuse_sans_creer_d_exercice() {
     let b = base();

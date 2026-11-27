@@ -110,6 +110,11 @@ Ouvrez la **Fiche** du membre (bouton à droite de la ligne), puis dans
 l'annulation**, un second clic supprime le versement et libère les mois. Le
 numéro de reçu, lui, reste consommé : il ne sera jamais réattribué.
 
+Un exercice ouvert par une anticipation **reste en place** après l'annulation :
+ses douze mois, redevenus vides, attendent le versement suivant. L'exercice 2027
+créé pour un versement de décembre 2026 se voit donc encore dans les puces,
+même si ce versement est supprimé.
+
 ---
 
 ## 4. Imprimer un reçu
