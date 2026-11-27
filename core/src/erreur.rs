@@ -20,8 +20,8 @@ pub enum Erreur {
     AucuneEcheance,
 
     #[error(
-        "{1} F sur {0} F ne trouvent pas de mensualité à régler : tout le dû connu est \
-         couvert et un versement ne peut anticiper qu'un seul exercice. Baissez le montant."
+        "{1} F sur {0} F ne trouvent pas de mensualité à régler : un versement ne peut \
+         anticiper qu'un seul exercice. Baissez le montant."
     )]
     Reliquat(i64, i64),
 

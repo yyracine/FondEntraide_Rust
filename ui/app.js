@@ -1569,8 +1569,8 @@ function afficherApercu(plan) {
     const reste = document.createElement("p");
     reste.className = "repartition-reliquat";
     reste.textContent =
-      `${fcf(plan.reliquat)} ne trouvent pas de mensualité à régler : tout le dû ` +
-      "connu est couvert et un versement ne peut anticiper qu'un seul exercice.";
+      `${fcf(plan.reliquat)} ne trouvent pas de mensualité à régler : un versement ` +
+      "ne peut anticiper qu'un seul exercice.";
     boite.append(reste);
   }
 

@@ -9,7 +9,7 @@
 //! - les montants sont des entiers de FCFA (D2) ;
 //! - un versement se ventile en cascade : le droit d'adhésion d'abord, puis
 //!   les mois impayés du plus ancien au plus récent, **y compris à venir**
-//!   (anticipation, qui peut ouvrir l'exercice suivant) ; ce qui dépasse tout
+//!   (anticipation, limitée à l'ouverture d'un seul exercice) ; ce qui dépasse
 //!   le dû connu est refusé ;
 //! - un nouveau membre paie 2 000 F de droit d'adhésion et 2 000 F par mois
 //!   pendant ses six premiers mois, puis le tarif de droit commun.

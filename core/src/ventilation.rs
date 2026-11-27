@@ -311,7 +311,7 @@ pub fn plan_ventilation_iso(
 /// les échéances réelles.
 ///
 /// Refus possibles (aucune écriture) :
-/// - `Reliquat` : le montant dépasse le dû connu, même en anticipant ;
+/// - `Reliquat` : le montant dépasse le dû connu, même avec un exercice d'avance ;
 /// - `AucuneEcheance` : tout est déjà réglé et rien ne peut être anticipé.
 pub fn ventiler(
     con: &mut Connection,

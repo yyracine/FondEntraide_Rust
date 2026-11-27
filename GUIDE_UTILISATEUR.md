@@ -95,9 +95,9 @@ dans l'aperçu.
 
 Si une part du versement ne trouve aucune mensualité à régler, l'enregistrement
 est refusé et rien n'est écrit : « 2 000 F sur 5 000 F ne trouvent pas de
-mensualité à régler : tout le dû connu est couvert et un versement ne peut
-anticiper qu'un seul exercice. Baissez le montant. » Un montant qui couvre deux
-années se règle donc en plusieurs versements, chacun d'au plus un exercice.
+mensualité à régler : un versement ne peut anticiper qu'un seul exercice.
+Baissez le montant. » Un montant qui couvre deux années se règle donc en
+plusieurs versements, chacun d'au plus un exercice.
 
 Après l'enregistrement, le reçu s'affiche sous le formulaire : numéro, montant,
 et la liste des mois couverts. Les soldes du tableau et les compteurs du haut se
@@ -327,7 +327,7 @@ dossiers ci-dessus : placez-le à l'emplacement n° 1, ou restaurez une copie.
 | Message | Que faire |
 |---|---|
 | « Montant invalide : un nombre entier de francs, supérieur à zéro. » | Saisir un montant sans espace ni virgule (ex. `3000`). |
-| « X F ne peuvent pas être affectés : Y F resteraient non ventilés » | Réduire le montant, ou changer d'exercice dans la feuille. |
+| « X F sur Y F ne trouvent pas de mensualité à régler… » | Baisser le montant : un versement ne peut anticiper qu'un seul exercice. |
 | « Aucun exercice ouvert : impossible d'imputer le versement. » | Aucun exercice ne couvre la date : vérifier les exercices. |
 | « Suppression impossible : … » | Le nœud ou le membre a des enfants ou des versements : les traiter d'abord. |
 | « Copie abîmée » / « schéma … attendu » | Cette copie n'est pas restaurable : en choisir une autre, plus récente. |
