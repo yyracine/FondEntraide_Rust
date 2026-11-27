@@ -108,7 +108,8 @@ cargo +stable-x86_64-pc-windows-gnu clippy --workspace --all-targets -- -D warni
 cargo +stable-x86_64-pc-windows-gnu test -p fonds-core   # 51 tests : 8 unitaires,
                                                          # 29 acceptation, 1 démo,
                                                          # 8 hiérarchie, 5 purge
-cargo +stable-x86_64-pc-windows-gnu test -p fonds-app    # 4 tests : aide embarquée,
+cargo +stable-x86_64-pc-windows-gnu test -p fonds-app    # 5 tests : les deux
+                                                         # documents embarqués, le
                                                          # chemin de la base
 node tests/ui/fumee.mjs                                  # 112 appels Tauri simulés
 ```

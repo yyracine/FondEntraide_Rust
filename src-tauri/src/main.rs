@@ -624,6 +624,63 @@ mod tests {
         assert!(contenu_aide("inconnu").is_err());
     }
 
+    /// L'aide-mémoire A4 part dans le binaire tel quel : rien ne le régénère
+    /// (contrairement au guide), donc rien ne le voyait vieillir. Les montants
+    /// et le message de refus sont relus dans le cœur au lieu d'être recopiés
+    /// ici : changer le tarif ou reformuler le refus sans retoucher la feuille
+    /// du caissier fait échouer ce test.
+    #[test]
+    fn l_aide_memoire_reste_au_niveau_du_coeur() {
+        use fonds_core::adhesions::{DROIT_ADHESION, MENSUEL_MAJORE, MOIS_MAJORES};
+
+        let feuille = contenu_aide("aide-memoire").expect("feuille embarquée");
+
+        // Elle est imprimée : elle doit rester une page A4 autonome.
+        assert!(feuille.contains("size: A4"), "page A4 attendue");
+
+        for montant in [DROIT_ADHESION, MENSUEL_MAJORE] {
+            assert!(
+                feuille.contains(&format!("{} F", milliers(montant))),
+                "les {montant} F du tarif d'adhésion ne sont plus sur la feuille"
+            );
+        }
+        assert!(
+            feuille.contains(&format!("{MOIS_MAJORES} premiers mois")),
+            "la durée du tarif majoré a changé sans la feuille"
+        );
+
+        // Le refus d'un versement qui dépasse un exercice : la feuille en cite
+        // la phrase, et cette phrase est bien celle du message du cœur.
+        let refus = fonds_core::Erreur::Reliquat(5_000, 2_000).to_string();
+        let motif = "ne trouvent pas de mensualité à régler";
+        assert!(
+            refus.contains(motif),
+            "le message du cœur a été réécrit : {refus}"
+        );
+        assert!(
+            feuille.contains(motif),
+            "l'aide-mémoire cite un refus qui n'existe plus"
+        );
+        assert!(
+            feuille.contains("un seul exercice"),
+            "la limite d'anticipation n'est plus rappelée"
+        );
+    }
+
+    /// Montant écrit comme sur les documents du caissier : « 2 000 », groupes
+    /// de trois chiffres séparés par une espace ordinaire.
+    fn milliers(montant: i64) -> String {
+        let chiffres = montant.abs().to_string();
+        let mut sortie = String::new();
+        for (rang, chiffre) in chiffres.char_indices() {
+            if rang > 0 && (chiffres.len() - rang) % 3 == 0 {
+                sortie.push(' ');
+            }
+            sortie.push(chiffre);
+        }
+        sortie
+    }
+
     #[test]
     fn un_chemin_absent_n_est_jamais_retenu() {
         let dossier = std::env::temp_dir().join("fonds-chemin-test");

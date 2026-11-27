@@ -1,5 +1,9 @@
-# Compilation
+# Compilation : `target/` pour cargo par défaut, `target-gnu/` pour la toolchain
+# GNU du poste, `target-clippy/` pour le repli de `scripts/verifier.sh` quand
+# l'application ouverte verrouille `target-gnu/`. Aucun n'est versionné.
 /target/
+/target-gnu/
+/target-clippy/
 **/*.rs.bk
 
 # Bases de données et sources nominatives : elles contiennent les données
