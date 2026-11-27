@@ -50,6 +50,7 @@ de 54 feuilles.
 | `schema_v2.sql` | Schéma SQLite v2, embarqué dans le binaire |
 | `scripts/docs.mjs` | Génère `ui/aide/guide.html` depuis `GUIDE_UTILISATEUR.md` |
 | `scripts/logo.mjs` | Génère `ui/logo.svg` et les icônes `src-tauri/icons/` |
+| `scripts/verifier.sh` | Enchaîne fmt, clippy, tests et fumée UI (`./scripts/verifier.sh`) |
 | `tests/ui/fumee.mjs` | Test de fumée de l'interface avec un faux DOM |
 | `GUIDE_UTILISATEUR.md` | Mode d'emploi du caissier (source du guide intégré) |
 | `docs/historique/` | Documents de la version Python et de la migration |
@@ -93,14 +94,32 @@ Les données nominatives ne sont **jamais** versionnées : `*.db`, `*.db-wal`,
 ## 5. Vérifier avant de livrer
 
 ```
-cargo fmt --all --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test -p fonds-core          # 50 tests : 8 unitaires, 28 acceptation,
-                                  # 1 démo, 8 hiérarchie, 5 purge
-cargo test -p fonds-app           # 4 tests : aide embarquée, chemin de la base
-node tests/ui/fumee.mjs           # 110 appels Tauri simulés (Node requis)
-cargo build -p fonds-app
+./scripts/verifier.sh
 ```
+
+Le script exécute les cinq étapes ci-dessous, dit laquelle échoue et renvoie
+un code non nul dès qu'une seule a échoué — sans s'arrêter à la première, pour
+donner l'ensemble d'un coup. Il ajoute `cargo build -p fonds-app` si l'on veut
+l'exécutable, et ferme l'application avant de reconstruire l'installeur.
+
+```
+cargo +stable-x86_64-pc-windows-msvc fmt --all --check
+cargo +stable-x86_64-pc-windows-gnu clippy --workspace --all-targets -- -D warnings
+cargo +stable-x86_64-pc-windows-gnu test -p fonds-core   # 50 tests : 8 unitaires,
+                                                         # 28 acceptation, 1 démo,
+                                                         # 8 hiérarchie, 5 purge
+cargo +stable-x86_64-pc-windows-gnu test -p fonds-app    # 4 tests : aide embarquée,
+                                                         # chemin de la base
+node tests/ui/fumee.mjs                                  # 112 appels Tauri simulés
+```
+
+Si l'application est ouverte pendant la vérification, `fonds-app.exe` verrouille
+`target-gnu/debug/build/fonds-app/…/libresource.a` : le script de compilation
+de la coquille échoue alors sur `os error 32`. Le script refait ces étapes dans
+`target-clippy/`, plus lent la première fois (quelques minutes) et supprimable
+sans risque ; il n'est donc pas nécessaire de fermer la caisse pour vérifier le
+code. Un vrai `cargo build` dans `target-gnu` reste impossible tant que
+l'application tourne.
 
 La chaîne complète dépasse cinq minutes : la lancer en tâche de fond avec un
 journal et un marqueur `FINI`, puis surveiller le fichier, plutôt qu'en une
@@ -185,7 +204,10 @@ s'enregistre.
 
 ## 9. Pièges connus
 
-- Le build échoue si `fonds-app.exe` tourne : fermer l'application d'abord.
+- Un build dans `target-gnu` échoue si `fonds-app.exe` tourne : la coquille ne
+  peut pas réécrire `libresource.a` (`os error 32`). `scripts/verifier.sh`
+  bascule alors sur `target-clippy/` ; pour un vrai build ou l'installeur,
+  fermer l'application d'abord.
 - `target/release/nsis/x64/` est régénéré à chaque build (voir §6).
 - Le faux DOM de `tests/ui/fumee.mjs` ne gère ni `classList.toggle`, ni
   `document.addEventListener`, ni `setAttribute` ; comparer les tableaux issus
