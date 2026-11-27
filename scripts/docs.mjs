@@ -111,6 +111,12 @@ function convertir(markdown) {
     if (estPuces(ligne)) {
       const ordonnee = /^\d+\.\s+/.test(ligne);
       const elements = [];
+      // Une ligne sans puce prolonge le point précédent, indentée ou non :
+      // c'est ainsi qu'une phrase repliée sous un « 3. » doit se lire.
+      const prolonge = (l) =>
+        l.trim() !== "" &&
+        !/^\s*(\d+\.|[-*])\s+/.test(l) &&
+        !/^\s*(#{1,3}\s|```|>|\||---+$)/.test(l);
       while (i < lignes.length && !vide(lignes[i])) {
         const puce = lignes[i].match(/^(\d+\.|[-*])\s+(.*)$/);
         if (puce) {
@@ -118,7 +124,7 @@ function convertir(markdown) {
           i++;
           continue;
         }
-        if (/^\s{2,}\S/.test(lignes[i]) && elements.length > 0) {
+        if (elements.length > 0 && prolonge(lignes[i])) {
           elements[elements.length - 1] += " " + lignes[i].trim();
           i++;
           continue;
