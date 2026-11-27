@@ -426,6 +426,28 @@ async function appliquerTarif() {
 $("changer-tarif").addEventListener("click", () => ouvrirTarif());
 $("tarif-montant").addEventListener("input", armerTarif);
 $("tarif-mois").addEventListener("input", armerTarif);
+
+/* ---------------------------- année suivante ---------------------------- */
+async function ouvrirExerciceSuivant() {
+  try {
+    const prochain = await invoke("prochain_exercice");
+    if (!prochain) {
+      afficherErreur("Aucun exercice enregistré : le suivant ne peut pas être deviné.");
+      return;
+    }
+    const libelle = `${prochain.libelle} (${fcf(prochain.montant_mensuel)} par mois)`;
+    if (!window.confirm(`Ouvrir ${libelle} ?`)) return;
+
+    await invoke("ouvrir_exercice_suivant");
+    await chargerExercices();
+    if (etat.famille || etat.vueComplete) await chargerMembres();
+    if (membreFiche) await rafraichirSoldesFiche();
+  } catch (erreur) {
+    afficherErreur(erreur);
+  }
+}
+
+$("ouvrir-exercice").addEventListener("click", ouvrirExerciceSuivant);
 $("fermer-tarif").addEventListener("click", () => {
   $("voile-tarif").hidden = true;
 });
@@ -944,7 +966,9 @@ async function chargerVersements(membreId) {
     const mois = document.createElement("p");
     mois.className = "versement-mois";
     mois.textContent = versement.affectations
-      .map((part) => `${MOIS[part.mois - 1]} ${part.annee}`)
+      .map((part) =>
+        part.adhesion ? `Droit d'adhésion ${part.annee}` : `${MOIS[part.mois - 1]} ${part.annee}`,
+      )
       .join(", ");
     bloc.append(mois);
     bloc.append(boutonAnnuler(versement));
@@ -1422,6 +1446,20 @@ function majSoldes(membre) {
 
 function majSoldesFiche(membre) {
   dessinerSoldes("fiche-soldes", membre);
+
+  // Le droit d'adhésion n'est pas un mois : il a sa ligne, pour qu'on voie
+  // d'un coup d'œil ce qui reste à régler sur l'inscription elle-même.
+  const ligne = $("fiche-adhesion");
+  if ((membre.droit_adhesion ?? 0) > 0) {
+    ligne.hidden = false;
+    ligne.textContent =
+      membre.reste_adhesion > 0
+        ? `Droit d'adhésion : ${fcf(membre.droit_adhesion)} · reste ${fcf(membre.reste_adhesion)}`
+        : `Droit d'adhésion réglé : ${fcf(membre.droit_adhesion)}`;
+  } else {
+    ligne.hidden = true;
+    ligne.textContent = "";
+  }
 }
 
 function ouvrirFeuille(membre, ligneTableau) {
@@ -1497,21 +1535,42 @@ function afficherApercu(plan) {
     const liste = document.createElement("ul");
     for (const part of plan.affectations) {
       const li = document.createElement("li");
+      if (part.adhesion) {
+        li.textContent = `Droit d'adhésion ${part.annee} · ${fcf(part.montant)}`;
+        liste.append(li);
+        continue;
+      }
       const arriere =
         part.annee < anneePaie || (part.annee === anneePaie && part.mois < moisPaie);
+      const futur =
+        part.annee > anneePaie || (part.annee === anneePaie && part.mois > moisPaie);
       if (arriere) li.className = "arriere";
-      li.textContent = `${MOIS[part.mois - 1]} ${part.annee} · ${fcf(part.montant)}`;
+      li.textContent =
+        `${MOIS[part.mois - 1]} ${part.annee} · ${fcf(part.montant)}` +
+        (futur ? " · par anticipation" : "");
       liste.append(li);
     }
     boite.append(liste);
+  }
+
+  // L'anticipation peut demander une année qui n'existe pas encore : on
+  // l'annonce avant validation, le versement la créera.
+  const annees = plan.annees_a_creer ?? [];
+  if (annees.length > 0) {
+    const avis = document.createElement("p");
+    avis.className = "note";
+    avis.textContent =
+      `L'exercice ${annees.join(", ")} sera créé à l'enregistrement ` +
+      "pour recevoir la part anticipée.";
+    boite.append(avis);
   }
 
   if (plan.reliquat > 0) {
     const reste = document.createElement("p");
     reste.className = "repartition-reliquat";
     reste.textContent =
-      `${fcf(plan.reliquat)} ne peuvent pas être imputés : ` +
-      "aucun mois échu ne reste à régler sur cet exercice. Baissez le montant ou choisissez l'année concernée.";
+      `${fcf(plan.reliquat)} dépassent tout le dû connu : ` +
+      "ouvrez l'année suivante pour encaisser plus loin, ou baissez le montant.";
     boite.append(reste);
   }
 

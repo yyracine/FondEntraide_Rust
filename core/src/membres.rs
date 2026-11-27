@@ -9,6 +9,7 @@ use chrono::NaiveDate;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 
+use crate::adhesions;
 use crate::erreur::Erreur;
 
 /// Statuts admis par le schéma.
@@ -187,6 +188,11 @@ pub fn enregistrer(con: &mut Connection, fiche: &FicheMembre) -> Result<i64, Err
             if modifies == 0 {
                 return Err(Erreur::MembreInconnu(id));
             }
+            // La date d'adhésion suit la date d'entrée tant que le droit
+            // n'a rien reçu ; ensuite elle est figée (reçu déjà remis).
+            if let Some(date) = entree.as_deref() {
+                adhesions::corriger_date(&tx, id, date)?;
+            }
             id
         }
         None => {
@@ -209,7 +215,15 @@ pub fn enregistrer(con: &mut Connection, fiche: &FicheMembre) -> Result<i64, Err
                     notes
                 ],
             )?;
-            tx.last_insert_rowid()
+            let id = tx.last_insert_rowid();
+            // Tout nouveau membre porte le droit d'adhésion de 2 000 F et
+            // ses six premiers mois à 2 000 F (règle du client).
+            let date = match entree.as_deref() {
+                Some(date) => date.to_string(),
+                None => tx.query_row("SELECT date('now', 'localtime')", [], |l| l.get(0))?,
+            };
+            adhesions::creer(&tx, id, &date)?;
+            id
         }
     };
     tx.commit()?;
@@ -310,6 +324,12 @@ pub fn supprimer(con: &mut Connection, membre_id: i64) -> Result<(), Erreur> {
         )));
     }
 
+    // Le droit d'adhésion part avec le membre : il n'a jamais reçu de
+    // versement (sinon la suppression serait déjà refusée plus haut).
+    tx.execute(
+        "DELETE FROM adhesions WHERE membre_id = ?1",
+        params![membre_id],
+    )?;
     tx.execute("DELETE FROM membres WHERE id = ?1", params![membre_id])?;
     tx.commit()?;
     Ok(())

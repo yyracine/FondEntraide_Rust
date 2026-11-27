@@ -17,8 +17,8 @@ use serde::Serialize;
 
 use crate::erreur::Erreur;
 
-/// Version de schéma attendue dans un fichier restaurable (`schema_v2.sql`).
-const SCHEMA_VERSION: i64 = 2;
+/// Version de schéma attendue dans un fichier restaurable (`schema_v3.sql`).
+const SCHEMA_VERSION: i64 = crate::db::VERSION_SCHEMA;
 
 /// Nombre de copies conservées. Au-delà, les plus anciennes sont effacées à
 /// chaque nouvelle sauvegarde : le dossier ne grossit pas sans fin.

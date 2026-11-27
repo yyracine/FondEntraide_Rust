@@ -86,11 +86,18 @@ reste dont l'échéance est déjà passée.
   versement va couvrir et le reliquat éventuel.
 - Cliquez **Enregistrer le versement**.
 
-Le versement part toujours au mois échu le plus ancien encore impayé, puis
-remonte. Il ne peut pas dépasser le dû : si vous saisissez 5 000 F pour 3 mois
-de 1 000 F, l'enregistrement est refusé avec le message « 5 000 F ne peuvent
-pas être affectés : 2 000 F resteraient non ventilés ». Diminuez le montant ou
-choisissez un autre exercice dans la feuille.
+Le versement part toujours au **droit d'adhésion** s'il reste dû, puis au mois
+impayé le plus ancien, et continue sur les mois suivants — y compris ceux qui
+ne sont pas encore échus. Un membre à jour qui doit encore 1 000 F sur décembre
+et verse 10 000 F voit donc 1 000 F sur décembre et 9 000 F répartis de janvier
+à septembre de l'année suivante ; ces mois sont marqués **« par anticipation »**
+dans l'aperçu.
+
+Si la répartition dépasse tout le dû connu, l'enregistrement est refusé :
+« 5 000 F dépassent tout le dû connu : 2 000 F ne peuvent pas être affectés.
+Ouvrez l'exercice suivant pour encaisser plus loin, ou baissez le montant. »
+Cliquez **Année suivante** (en haut de l'écran) pour créer l'exercice manquant,
+puis recommencez.
 
 Après l'enregistrement, le reçu s'affiche sous le formulaire : numéro, montant,
 et la liste des mois couverts. Les soldes du tableau et les compteurs du haut se
@@ -133,6 +140,12 @@ Les puces `Tous · 2026 · 2025 · 2024` changent le périmètre des montants :
 
 Changer d'exercice ne modifie aucune donnée : c'est une façon de regarder.
 
+Le bouton **Année suivante** crée l'exercice qui suit le dernier (année civile,
+même tarif) avec ses douze échéances : utile en fin d'année, et nécessaire si
+vous voulez encaisser une anticipation qui irait plus loin. L'application le
+crée aussi d'elle-même quand un versement anticipé le réclame ; l'aperçu vous
+l'annonce avant validation.
+
 ---
 
 ## 6. Voir toute la liste des membres
@@ -156,6 +169,10 @@ nus, séparés par des points-virgules.
 - **Nouveau membre** : nom obligatoire, prénom, téléphone, sexe, statut, ordre
   dans la fratrie, dates d'entrée et de sortie, parent (limité à la même
   famille), notes. Une date de sortie arrête les cotisations après cette date.
+  Tout membre enregistré ici reçoit un **droit d'adhésion de 2 000 F** et paie
+  **2 000 F par mois pendant ses six premiers mois**, puis 1 000 F comme tout le
+  monde ; la fiche affiche le droit et ce qu'il en reste, et le versement le
+  sert en premier. Les membres repris de l'historique ne sont pas concernés.
 - **Modifier** (dans la Fiche) : mêmes champs. **Supprimer le membre** est
   refusé si la personne a des descendants ou des versements — c'est volontaire,
   pour ne pas effacer d'argent par accident.

@@ -8,7 +8,8 @@ use std::sync::Mutex;
 
 use fonds_core::rusqlite::Connection;
 use fonds_core::{
-    db, demo, domaine, hierarchie, membres, noeuds, purge, sauvegardes, tarifs, ventilation,
+    db, demo, domaine, exercices, hierarchie, membres, noeuds, purge, sauvegardes, tarifs,
+    ventilation,
 };
 
 /// État partagé : une connexion, ou l'erreur qui empêche de l'ouvrir (affichée
@@ -212,6 +213,27 @@ fn familles(etat: tauri::State<Etat>, lignee_id: i64) -> Result<Vec<hierarchie::
 #[tauri::command]
 fn exercices(etat: tauri::State<Etat>) -> Result<Vec<hierarchie::Exercice>, String> {
     etat.avec(hierarchie::exercices)
+}
+
+/// Exercice qui suivrait le dernier enregistré : l'interface l'annonce avant
+/// de le créer. Lecture seule.
+#[tauri::command]
+fn prochain_exercice(
+    etat: tauri::State<Etat>,
+) -> Result<Option<exercices::ProchainExercice>, String> {
+    etat.avec(exercices::prochain)
+}
+
+/// Ouvre l'exercice suivant (même tarif), avec ses douze échéances.
+#[tauri::command]
+fn ouvrir_exercice_suivant(
+    etat: tauri::State<Etat>,
+) -> Result<exercices::ProchainExercice, String> {
+    let verrou = etat.base.as_ref().map_err(|e| e.clone())?;
+    let con = verrou
+        .lock()
+        .map_err(|_| "verrou de base empoisonné".to_string())?;
+    exercices::creer_suivant(&con).map_err(|e| e.to_string())
 }
 
 /// Enregistre un versement : la ventilation, le numéro de reçu et le contrôle
@@ -553,6 +575,8 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             resume,
             exercices,
+            prochain_exercice,
+            ouvrir_exercice_suivant,
             enregistrer_paiement,
             previsualiser,
             rechercher_membres,

@@ -105,6 +105,14 @@
             Nouveau membre
           </button>
           <button type="button" class="secondaire" id="changer-tarif">Tarif</button>
+          <button
+            type="button"
+            class="secondaire"
+            id="ouvrir-exercice"
+            title="Créer l'exercice qui suit le dernier, au même tarif"
+          >
+            Année suivante
+          </button>
           <button type="button" class="secondaire" id="ouvrir-sauvegarde">
             Sauvegardes
           </button>
@@ -216,6 +224,7 @@
 
         <div class="feuille-corps">
           <div class="soldes" id="fiche-soldes"></div>
+          <p class="note" id="fiche-adhesion" hidden></p>
 
           <h4 class="fiche-section">Grille des 12 mois</h4>
           <div class="grille" id="fiche-grille"></div>
@@ -430,6 +439,10 @@
             <textarea id="m-notes" rows="2"></textarea>
           </label>
 
+          <p class="note">
+            Nouveau membre : 2 000 F de droit d'adhésion, puis 2 000 F par mois
+            pendant ses six premiers mois, et 1 000 F ensuite.
+          </p>
           <p class="note" id="m-note"></p>
 
           <div class="actions">

@@ -1,7 +1,7 @@
 //! Base de démonstration : une base neuve, remplie de données fictives, pour
 //! essayer l'application sans approcher les données réelles.
 //!
-//! Le schéma utilisé est celui de `schema_v2.sql`, embarqué à la compilation :
+//! Le schéma utilisé est celui de `schema_v3.sql`, embarqué à la compilation :
 //! la démonstration ne peut pas dériver du schéma de production. Les versements
 //! passent par `ventilation::ventiler`, donc la démo respecte exactement les
 //! mêmes règles d'argent (cascade, plafond du dû, numéro de reçu) que la base
@@ -15,7 +15,7 @@ use rusqlite::{params, Connection, Transaction};
 use crate::erreur::Erreur;
 
 /// Le schéma de production, embarqué : une seule source de vérité.
-const SCHEMA: &str = include_str!("../../schema_v2.sql");
+const SCHEMA: &str = include_str!("../../schema_v3.sql");
 
 /// Crée une base de démonstration neuve à `chemin` (le fichier doit être
 /// absent) et la remplit. Renvoie la connexion ouverte, prête pour l'app.

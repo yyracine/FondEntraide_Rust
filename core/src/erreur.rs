@@ -19,7 +19,10 @@ pub enum Erreur {
     #[error("aucune échéance échue à régler sur cet exercice")]
     AucuneEcheance,
 
-    #[error("{0} F ne peuvent pas être affectés : {1} F resteraient non ventilés")]
+    #[error(
+        "{0} F dépassent tout le dû connu : {1} F ne peuvent pas être affectés. \
+         Ouvrez l'exercice suivant pour encaisser plus loin, ou baissez le montant."
+    )]
     Reliquat(i64, i64),
 
     #[error("date illisible en base : {0}")]

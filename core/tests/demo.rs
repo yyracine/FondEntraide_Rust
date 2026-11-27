@@ -1,4 +1,4 @@
-//! La base de démonstration doit être utilisable telle quelle : schéma v2,
+//! La base de démonstration doit être utilisable telle quelle : schéma v3,
 //! montants cohérents, soldes lisibles, aucune clé étrangère orpheline.
 
 use fonds_core::demo;
@@ -12,7 +12,11 @@ fn la_base_de_demonstration_est_coherente() {
     let version: i64 = con
         .query_row("PRAGMA user_version", [], |l| l.get(0))
         .expect("version");
-    assert_eq!(version, 2, "le schéma embarqué est celui de production");
+    assert_eq!(
+        version,
+        fonds_core::db::VERSION_SCHEMA,
+        "le schéma embarqué est celui de production"
+    );
 
     let integrite: String = con
         .query_row("PRAGMA integrity_check", [], |l| l.get(0))

@@ -158,11 +158,14 @@ const appels = [];
 const reponses = {
   resume: { clans: 7, familles: 391, membres: 599, encaisse: 1_807_000 },
   previsualiser: {
-    ventile: 2_000,
+    ventile: 5_000,
     reliquat: 3_000,
+    annees_a_creer: [2027],
     affectations: [
-      { echeance_id: 1, annee: 2026, mois: 1, montant: 1_000 },
-      { echeance_id: 2, annee: 2026, mois: 2, montant: 1_000 },
+      { echeance_id: 0, annee: 2026, mois: 0, montant: 2_000, adhesion: true },
+      { echeance_id: 1, annee: 2026, mois: 1, montant: 1_000, adhesion: false },
+      { echeance_id: 2, annee: 2026, mois: 2, montant: 1_000, adhesion: false },
+      { echeance_id: 3, annee: 2027, mois: 1, montant: 1_000, adhesion: false },
     ],
   },
   enregistrer_paiement: {
@@ -542,8 +545,15 @@ assert.equal($("repartition").hidden, false, "la répartition s'affiche");
 assert.match($("repartition").textContent, /Imputé sur l'exercice 2026/);
 assert.match($("repartition").textContent, /janvier 2026/);
 assert.match($("repartition").textContent, /février 2026/);
+assert.match($("repartition").textContent, /Droit d'adhésion 2026/);
+assert.match($("repartition").textContent, /janvier 2027 · .* par anticipation/);
+assert.match(
+  $("repartition").textContent,
+  /L'exercice 2027 sera créé/,
+  "la création d'exercice est annoncée avant écriture",
+);
 assert.ok(
-  $("repartition").textContent.includes(`${fcf(3_000)} ne peuvent pas être imputés`),
+  $("repartition").textContent.includes(`${fcf(3_000)} dépassent tout le dû connu`),
   "le reliquat est annoncé avant validation",
 );
 

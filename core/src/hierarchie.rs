@@ -80,6 +80,11 @@ pub struct MembreResume {
     pub reste: i64,
     /// Part du reste correspondant à des échéances déjà échues.
     pub arrieres: i64,
+    /// Droit d'adhésion du membre (0 pour un membre repris de l'historique,
+    /// que le client n'a pas voulu rattraper).
+    pub droit_adhesion: i64,
+    /// Reste à payer sur ce droit d'adhésion.
+    pub reste_adhesion: i64,
 }
 
 pub fn resume(con: &Connection) -> Result<Resume, Erreur> {
@@ -223,12 +228,21 @@ pub fn membres(
     let mut stmt = con.prepare(
         "SELECT m.id, m.nom, m.prenom, m.statut, m.ordre_fratrie,
                 NULLIF(TRIM(IFNULL(pa.nom, '') || ' ' || IFNULL(pa.prenom, '')), '') AS parent,
-                IFNULL(s.du, 0)       AS du,
-                IFNULL(s.paye, 0)     AS paye,
-                IFNULL(s.reste, 0)    AS reste,
-                IFNULL(s.arrieres, 0) AS arrieres
+                IFNULL(s.du, 0) + IFNULL(va.droit, 0)  AS du,
+                IFNULL(s.paye, 0) + IFNULL(va.paye, 0) AS paye,
+                IFNULL(s.reste, 0) + IFNULL(va.reste, 0) AS reste,
+                IFNULL(s.arrieres, 0)
+                  + CASE WHEN va.membre_id IS NOT NULL
+                          AND date(va.date_adhesion)
+                              <= IFNULL(?4, date('now', 'localtime'))
+                         THEN IFNULL(va.reste, 0) ELSE 0 END AS arrieres,
+                IFNULL(va.droit, 0) AS droit_adhesion,
+                IFNULL(va.reste, 0) AS reste_adhesion
            FROM membres m
            LEFT JOIN membres pa ON pa.id = m.parent_id
+           LEFT JOIN v_adhesion_membre va
+             ON va.membre_id = m.id
+            AND (?3 IS NULL OR va.exercice_id = ?3)
            LEFT JOIN (
                  SELECT membre_id,
                         SUM(montant_du) AS du,
@@ -267,6 +281,8 @@ pub fn membres(
                 paye: l.get(7)?,
                 reste: l.get(8)?,
                 arrieres: l.get(9)?,
+                droit_adhesion: l.get(10)?,
+                reste_adhesion: l.get(11)?,
             })
         },
     )?;
@@ -315,7 +331,15 @@ pub fn rechercher_membres(
     let mut stmt = con.prepare(
         "SELECT m.id, m.nom, m.prenom, m.statut, m.ordre_fratrie,
                 NULLIF(TRIM(IFNULL(pa.nom, '') || ' ' || IFNULL(pa.prenom, '')), '') AS parent,
-                IFNULL(s.du, 0), IFNULL(s.paye, 0), IFNULL(s.reste, 0), IFNULL(s.arrieres, 0),
+                IFNULL(s.du, 0) + IFNULL(va.droit, 0),
+                IFNULL(s.paye, 0) + IFNULL(va.paye, 0),
+                IFNULL(s.reste, 0) + IFNULL(va.reste, 0),
+                IFNULL(s.arrieres, 0)
+                  + CASE WHEN va.membre_id IS NOT NULL
+                          AND date(va.date_adhesion)
+                              <= IFNULL(?4, date('now', 'localtime'))
+                         THEN IFNULL(va.reste, 0) ELSE 0 END,
+                IFNULL(va.droit, 0), IFNULL(va.reste, 0),
                 c.nom AS clan, gf.nom AS grande_famille, l.nom AS lignee, f.nom AS famille
            FROM membres m
            JOIN familles f          ON f.id = m.famille_id
@@ -323,6 +347,9 @@ pub fn rechercher_membres(
            JOIN grandes_familles gf ON gf.id = l.grande_famille_id
            JOIN clans c             ON c.id = gf.clan_id
            LEFT JOIN membres pa     ON pa.id = m.parent_id
+           LEFT JOIN v_adhesion_membre va
+             ON va.membre_id = m.id
+            AND (?3 IS NULL OR va.exercice_id = ?3)
            LEFT JOIN (
                  SELECT membre_id,
                         SUM(montant_du) AS du,
@@ -351,10 +378,10 @@ pub fn rechercher_membres(
     let lignes = stmt.query_map(
         params![membre_id, recherche, exercice_id, date_reference, limite],
         |l| {
-            let clan: String = l.get(10)?;
-            let grande_famille: String = l.get(11)?;
-            let lignee: String = l.get(12)?;
-            let famille: String = l.get(13)?;
+            let clan: String = l.get(12)?;
+            let grande_famille: String = l.get(13)?;
+            let lignee: String = l.get(14)?;
+            let famille: String = l.get(15)?;
             Ok(MembreTrouve {
                 membre: MembreResume {
                     id: l.get(0)?,
@@ -367,6 +394,8 @@ pub fn rechercher_membres(
                     paye: l.get(7)?,
                     reste: l.get(8)?,
                     arrieres: l.get(9)?,
+                    droit_adhesion: l.get(10)?,
+                    reste_adhesion: l.get(11)?,
                 },
                 chemin: chemin(&clan, &grande_famille, &lignee, &famille),
             })

@@ -6,7 +6,9 @@
 use std::path::PathBuf;
 
 use chrono::{Datelike, NaiveDate};
-use fonds_core::{db, erreur::Erreur, membres, noeuds, sauvegardes, tarifs, ventilation};
+use fonds_core::{
+    adhesions, db, erreur::Erreur, membres, noeuds, sauvegardes, tarifs, ventilation,
+};
 use rusqlite::{params, Connection};
 
 struct Base {
@@ -176,17 +178,40 @@ fn exercice_decale_credite_les_bons_mois() {
         "les 8 premiers mois doivent être avril→novembre, pas janvier→août"
     );
 
+    // 12 000 F paie désormais les douze mois : l'anticipation est permise,
+    // décembre→mars compris (demande du client).
     let autre = creer_membre(&con, famille, "ZZDECALE2", Some("2030-12-01"), None);
-    match ventilation::ventiler(
+    let anticipe = ventilation::ventiler(
         &mut con,
         autre,
         exercice,
         12_000,
         jour(2031, 11, 10),
         "especes",
+    )
+    .expect("12 000 F = les douze mois de l'exercice");
+    assert_eq!(anticipe.affectations.len(), 12);
+    assert_eq!(
+        (
+            anticipe.affectations[11].annee,
+            anticipe.affectations[11].mois
+        ),
+        (2032, 3),
+        "le dernier mois est mars 2032, pas janvier"
+    );
+
+    // Au-delà de l'exercice et du suivant (24 mois), le surplus est refusé.
+    let troisieme = creer_membre(&con, famille, "ZZDECALE3", Some("2030-12-01"), None);
+    match ventilation::ventiler(
+        &mut con,
+        troisieme,
+        exercice,
+        25_000,
+        jour(2031, 11, 10),
+        "especes",
     ) {
         Err(Erreur::Reliquat(total, reste)) => {
-            assert_eq!((total, reste), (12_000, 4_000), "décembre→mars non échus");
+            assert_eq!((total, reste), (25_000, 1_000), "24 mois connus seulement");
         }
         autre_resultat => panic!("attendu Reliquat, obtenu {autre_resultat:?}"),
     }
@@ -448,7 +473,7 @@ fn autodiagnostic_ne_signale_que_les_depassements_historiques() {
 /// La répartition prévisionnelle annonce ce que le versement couvrirait, sans
 /// écrire une seule ligne : c'est ce que la feuille affiche pendant la frappe.
 #[test]
-fn le_plan_annonce_les_mois_et_le_reliquat_sans_ecrire() {
+fn le_plan_annonce_les_mois_y_compris_l_anticipation_sans_ecrire() {
     let b = base();
     let con = ouvrir(&b);
     let membre = creer_membre(
@@ -483,10 +508,24 @@ fn le_plan_annonce_les_mois_et_le_reliquat_sans_ecrire() {
     assert_eq!(plan.ventile, 5_500);
     assert_eq!(plan.reliquat, 0);
 
-    // 9 000 F pour 7 000 F dus : 2 000 F resteraient sans imputation.
-    let trop = ventilation::plan_ventilation(&con, membre, exercice, 9_000, date).unwrap();
-    assert_eq!(trop.ventile, 7_000);
-    assert_eq!(trop.reliquat, 2_000);
+    // 9 000 F : l'anticipation couvre février et mars en plus des sept mois
+    // échus, et il ne reste rien sans imputation.
+    let anticipe = ventilation::plan_ventilation(&con, membre, exercice, 9_000, date).unwrap();
+    assert_eq!(anticipe.ventile, 9_000);
+    assert_eq!(anticipe.reliquat, 0);
+    assert_eq!(
+        (
+            anticipe.affectations[8].annee,
+            anticipe.affectations[8].mois
+        ),
+        (2027, 9)
+    );
+
+    // 25 000 F dépassent les deux exercices connus (2027 et 2028 créé) :
+    // 1 000 F resteraient sans imputation.
+    let trop = ventilation::plan_ventilation(&con, membre, exercice, 25_000, date).unwrap();
+    assert_eq!(trop.ventile, 24_000);
+    assert_eq!(trop.reliquat, 1_000);
 
     // Rien n'a été écrit.
     let paiements: i64 = con
@@ -498,9 +537,18 @@ fn le_plan_annonce_les_mois_et_le_reliquat_sans_ecrire() {
         .unwrap();
     assert_eq!(paiements, 0, "le plan n'écrit aucun paiement");
 
-    // Aucun mois échu : le cœur refuse de planifier.
-    let rien = ventilation::plan_ventilation(&con, membre, exercice, 1_000, jour(2026, 12, 31));
-    assert!(matches!(rien, Err(Erreur::AucuneEcheance)));
+    // Aucun mois échu au 31 décembre 2026 : le versement part en anticipation
+    // sur janvier 2027, il n'est pas refusé.
+    let anticipe_tot =
+        ventilation::plan_ventilation(&con, membre, exercice, 1_000, jour(2026, 12, 31));
+    let anticipe_tot = anticipe_tot.expect("l'anticipation est permise");
+    assert_eq!(
+        (
+            anticipe_tot.affectations[0].annee,
+            anticipe_tot.affectations[0].mois
+        ),
+        (2027, 1)
+    );
 }
 
 /// La fiche relit les versements d'un membre : du plus récent au plus ancien,
@@ -1172,4 +1220,371 @@ fn les_copies_au_dela_de_cinq_sont_effacees() {
             "les cinq dernières restent : {recente}"
         );
     }
+}
+
+// ------------------------------------------------------------------
+//  16. Règle du client : droit d'adhésion et six premiers mois à 2 000 F.
+// ------------------------------------------------------------------
+fn fiche_inscrite(famille: i64, nom: &str, entree: &str) -> membres::FicheMembre {
+    membres::FicheMembre {
+        id: None,
+        famille_id: famille,
+        parent_id: None,
+        nom: nom.to_string(),
+        prenom: Some("Nouveau".to_string()),
+        telephone: None,
+        sexe: None,
+        ordre_fratrie: None,
+        statut: "actif".to_string(),
+        date_entree: Some(entree.to_string()),
+        date_sortie: None,
+        notes: None,
+    }
+}
+
+fn id_exercice(con: &Connection, debut: &str) -> Option<i64> {
+    con.query_row(
+        "SELECT id FROM exercices WHERE date_debut = ?1",
+        params![debut],
+        |l| l.get(0),
+    )
+    .ok()
+}
+
+#[test]
+fn un_nouveau_membre_inscrit_en_janvier_paie_vingt_mille_francs() {
+    let b = base();
+    let mut con = ouvrir(&b);
+    let famille = premiere_famille(&con);
+    let exercice = creer_exercice(
+        &con,
+        "Campagne 2037",
+        jour(2037, 1, 1),
+        jour(2037, 12, 31),
+        1_000,
+    )
+    .expect("exercice");
+    let membre = membres::enregistrer(&mut con, &fiche_inscrite(famille, "ZZADH", "2037-01-01"))
+        .expect("création");
+
+    let droit = adhesions::lire(&con, membre)
+        .expect("lecture du droit")
+        .expect("tout nouveau membre a un droit d'adhésion");
+    assert_eq!((droit.droit, droit.reste), (2_000, 2_000));
+
+    let solde = ventilation::solde(&con, membre, exercice)
+        .expect("solde")
+        .expect("membre assujetti");
+    assert_eq!(solde.du, 18_000, "six mois à 2 000 F puis six à 1 000 F");
+
+    let paiement = ventilation::ventiler(
+        &mut con,
+        membre,
+        exercice,
+        20_000,
+        jour(2037, 1, 5),
+        "especes",
+    )
+    .expect("20 000 F = le droit et l'année");
+
+    assert!(
+        paiement.affectations[0].adhesion,
+        "le droit est servi en premier"
+    );
+    assert_eq!(paiement.affectations[0].montant, 2_000);
+    assert_eq!(paiement.affectations.len(), 13, "le droit puis douze mois");
+    assert_eq!(
+        (
+            paiement.affectations[1].mois,
+            paiement.affectations[1].montant
+        ),
+        (1, 2_000)
+    );
+    assert_eq!(
+        (
+            paiement.affectations[7].mois,
+            paiement.affectations[7].montant
+        ),
+        (7, 1_000),
+        "juillet repasse au tarif de droit commun"
+    );
+
+    assert_eq!(adhesions::lire(&con, membre).unwrap().unwrap().reste, 0);
+    assert_eq!(
+        ventilation::solde(&con, membre, exercice)
+            .unwrap()
+            .unwrap()
+            .reste,
+        0
+    );
+}
+
+#[test]
+fn un_nouveau_membre_inscrit_en_aout_paie_deux_mille_jusqu_en_janvier() {
+    let b = base();
+    let mut con = ouvrir(&b);
+    let famille = premiere_famille(&con);
+    let exercice = creer_exercice(
+        &con,
+        "Campagne 2037",
+        jour(2037, 1, 1),
+        jour(2037, 12, 31),
+        1_000,
+    )
+    .expect("exercice");
+    let membre = membres::enregistrer(&mut con, &fiche_inscrite(famille, "ZZAOÛT", "2037-08-10"))
+        .expect("création");
+
+    // Rien n'est dû avant l'adhésion, et le mois d'août est bien facturé
+    // (l'échéance tombe le 1er, l'entrée le 10).
+    let grille = ventilation::grille_membre(&con, membre, exercice, "2037-08-15").expect("grille");
+    assert!(!grille[6].assujetti, "juillet précède l'adhésion");
+    assert!(grille[7].assujetti, "août est le mois d'entrée");
+    assert_eq!(grille[7].du, 2_000, "premier mois au tarif majoré");
+    assert_eq!(grille[11].du, 2_000, "décembre encore majoré");
+
+    let paiement = ventilation::ventiler(
+        &mut con,
+        membre,
+        exercice,
+        20_000,
+        jour(2037, 8, 10),
+        "especes",
+    )
+    .expect("20 000 F = le droit et douze mois depuis l'adhésion");
+
+    assert_eq!(paiement.affectations.len(), 13);
+    assert!(paiement.affectations[0].adhesion);
+    assert_eq!(
+        (
+            paiement.affectations[1].annee,
+            paiement.affectations[1].mois
+        ),
+        (2037, 8)
+    );
+    let dernier = paiement.affectations.last().unwrap();
+    assert_eq!(
+        (dernier.annee, dernier.mois, dernier.montant),
+        (2038, 7, 1_000),
+        "septembre 2037 → juillet 2038 couverts"
+    );
+
+    // L'exercice 2038 a été créé par le versement, au tarif de droit commun.
+    let ex_2038 = id_exercice(&con, "2038-01-01").expect("exercice 2038 créé");
+    let janvier: i64 = con
+        .query_row(
+            "SELECT montant_du FROM echeances WHERE annee = 2038 AND mois = 1",
+            [],
+            |l| l.get(0),
+        )
+        .unwrap();
+    assert_eq!(janvier, 1_000, "l'échéance est au tarif général");
+
+    let solde = ventilation::solde(&con, membre, ex_2038)
+        .unwrap()
+        .expect("membre assujetti en 2038");
+    assert_eq!(solde.du, 13_000, "janvier à 2 000 puis onze mois à 1 000");
+}
+
+#[test]
+fn les_six_mois_majores_ne_se_renouvellent_pas() {
+    let b = base();
+    let mut con = ouvrir(&b);
+    let famille = premiere_famille(&con);
+    let exercice = creer_exercice(
+        &con,
+        "Campagne 2037",
+        jour(2037, 1, 1),
+        jour(2037, 12, 31),
+        1_000,
+    )
+    .expect("exercice");
+    let membre = membres::enregistrer(&mut con, &fiche_inscrite(famille, "ZZAPRÈS", "2037-01-01"))
+        .expect("création");
+
+    // Janvier 2038 est le dix-neuvième mois : tarif de droit commun, et aucun
+    // nouveau droit d'adhésion.
+    ventilation::ventiler(
+        &mut con,
+        membre,
+        exercice,
+        20_000,
+        jour(2037, 1, 5),
+        "especes",
+    )
+    .expect("paiement complet de l'année d'adhésion");
+    let ex_2038 = creer_exercice(
+        &con,
+        "Campagne 2038",
+        jour(2038, 1, 1),
+        jour(2038, 12, 31),
+        1_000,
+    )
+    .expect("exercice 2038");
+    let grille = ventilation::grille_membre(&con, membre, ex_2038, "2038-02-01").expect("grille");
+    assert_eq!(grille[0].du, 1_000, "janvier 2038 au tarif normal");
+    assert_eq!(grille[11].du, 1_000);
+    let droit = adhesions::lire(&con, membre).unwrap().unwrap();
+    assert_eq!(droit.reste, 0, "un seul droit d'adhésion, déjà réglé");
+}
+
+#[test]
+fn le_droit_d_adhesion_se_paie_en_deux_versements() {
+    let b = base();
+    let mut con = ouvrir(&b);
+    let famille = premiere_famille(&con);
+    let exercice = creer_exercice(
+        &con,
+        "Campagne 2037",
+        jour(2037, 1, 1),
+        jour(2037, 12, 31),
+        1_000,
+    )
+    .expect("exercice");
+    let membre = membres::enregistrer(&mut con, &fiche_inscrite(famille, "ZZDEUX", "2037-01-01"))
+        .expect("création");
+
+    let premier = ventilation::ventiler(
+        &mut con,
+        membre,
+        exercice,
+        1_000,
+        jour(2037, 1, 5),
+        "especes",
+    )
+    .expect("acompte sur le droit");
+    assert_eq!(premier.affectations.len(), 1);
+    assert!(premier.affectations[0].adhesion);
+    assert_eq!(premier.affectations[0].montant, 1_000);
+    assert_eq!(adhesions::lire(&con, membre).unwrap().unwrap().reste, 1_000);
+
+    ventilation::ventiler(
+        &mut con,
+        membre,
+        exercice,
+        1_000,
+        jour(2037, 1, 20),
+        "especes",
+    )
+    .expect("solde du droit");
+    let droit = adhesions::lire(&con, membre).unwrap().unwrap();
+    assert_eq!((droit.paye, droit.reste), (2_000, 0));
+
+    // Les mois n'ont pas bougé : le droit se sert avant, il ne remplace rien.
+    let solde = ventilation::solde(&con, membre, exercice).unwrap().unwrap();
+    assert_eq!((solde.du, solde.paye, solde.reste), (18_000, 0, 18_000));
+}
+
+// ------------------------------------------------------------------
+//  17. Anticipation : le versement couvre les mois à venir.
+// ------------------------------------------------------------------
+#[test]
+fn un_versement_anticipe_l_annee_suivante() {
+    let b = base();
+    let mut con = ouvrir(&b);
+    let exercice = id_exercice(&con, "2026-01-01").expect("exercice 2026 migré");
+    let membre = creer_membre(
+        &con,
+        premiere_famille(&con),
+        "ZZANTICIPE",
+        Some("2026-12-01"),
+        None,
+    );
+
+    let paiement = ventilation::ventiler(
+        &mut con,
+        membre,
+        exercice,
+        10_000,
+        jour(2026, 12, 5),
+        "especes",
+    )
+    .expect("10 000 F : décembre puis janvier à septembre 2027");
+
+    let mois: Vec<(i32, u32, i64)> = paiement
+        .affectations
+        .iter()
+        .map(|v| (v.annee, v.mois, v.montant))
+        .collect();
+    assert_eq!(mois.len(), 10);
+    assert_eq!(mois[0], (2026, 12, 1_000));
+    assert_eq!(mois[1], (2027, 1, 1_000));
+    assert_eq!(mois[9], (2027, 9, 1_000));
+    assert!(
+        id_exercice(&con, "2027-01-01").is_some(),
+        "l'exercice 2027 est créé pour encaisser l'anticipation"
+    );
+}
+
+#[test]
+fn un_versement_au_dela_du_du_connu_est_refuse_sans_creer_d_exercice() {
+    let b = base();
+    let mut con = ouvrir(&b);
+    let exercice = id_exercice(&con, "2026-01-01").expect("exercice 2026 migré");
+    let membre = creer_membre(
+        &con,
+        premiere_famille(&con),
+        "ZZTROP",
+        Some("2026-12-01"),
+        None,
+    );
+
+    match ventilation::ventiler(
+        &mut con,
+        membre,
+        exercice,
+        30_000,
+        jour(2026, 12, 5),
+        "especes",
+    ) {
+        Err(Erreur::Reliquat(total, reste)) => {
+            assert_eq!((total, reste), (30_000, 17_000), "13 000 F connus");
+        }
+        autre => panic!("attendu Reliquat, obtenu {autre:?}"),
+    }
+
+    assert!(
+        id_exercice(&con, "2027-01-01").is_none(),
+        "un versement refusé ne crée aucun exercice"
+    );
+    let paiements: i64 = con
+        .query_row(
+            "SELECT COUNT(*) FROM paiements WHERE membre_id = ?1",
+            params![membre],
+            |l| l.get(0),
+        )
+        .unwrap();
+    assert_eq!(paiements, 0, "aucune écriture");
+}
+
+// ------------------------------------------------------------------
+//  18. L'historique n'est pas rattrapé : aucun droit, aucune alerte neuve.
+// ------------------------------------------------------------------
+#[test]
+fn les_membres_de_l_historique_n_ont_pas_de_droit_d_adhesion() {
+    let b = base();
+    let con = ouvrir(&b);
+
+    let version: i64 = con
+        .query_row("PRAGMA user_version", [], |l| l.get(0))
+        .unwrap();
+    assert_eq!(
+        version,
+        db::VERSION_SCHEMA,
+        "la copie v2 a été migrée en v3"
+    );
+
+    let droits: i64 = con
+        .query_row("SELECT COUNT(*) FROM adhesions", [], |l| l.get(0))
+        .unwrap();
+    assert_eq!(droits, 0, "aucun rattrapage pour les 599 membres");
+
+    let total: i64 = con
+        .query_row("SELECT SUM(montant) FROM affectations", [], |l| l.get(0))
+        .unwrap();
+    assert_eq!(total, 1_807_000, "l'historique est intact");
+
+    let alertes = db::autodiagnostic(&con).expect("diagnostic");
+    assert_eq!(alertes.len(), 1, "alertes inattendues : {alertes:?}");
+    assert!(alertes[0].contains("au-delà du dû"));
 }

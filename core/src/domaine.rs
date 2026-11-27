@@ -1,13 +1,17 @@
 use chrono::NaiveDate;
 use serde::Serialize;
 
-/// Part d'un versement affectée à une échéance précise.
+/// Part d'un versement affectée à une échéance précise, ou au droit
+/// d'adhésion du membre (`adhesion = true`, `mois = 0`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Ventilation {
+    /// 0 pour le droit d'adhésion, qui n'est pas une échéance mensuelle.
     pub echeance_id: i64,
     pub annee: i32,
+    /// 0 pour le droit d'adhésion, 1 à 12 pour un mois.
     pub mois: u32,
     pub montant: i64,
+    pub adhesion: bool,
 }
 
 /// Versement enregistré : un reçu, une date, une ventilation.
@@ -36,10 +40,13 @@ pub struct PaiementHistorique {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct PlanVentilation {
     pub affectations: Vec<Ventilation>,
-    /// Somme réellement imputée sur des mois échus.
+    /// Somme réellement imputée sur des échéances ou le droit d'adhésion.
     pub ventile: i64,
-    /// Part du montant qu'aucun mois échu ne peut absorber.
+    /// Part du montant qu'aucun dû connu ne peut absorber.
     pub reliquat: i64,
+    /// Années d'exercice qui seraient créées pour absorber le versement
+    /// (anticipation). L'aperçu les annonce, `ventiler` les crée.
+    pub annees_a_creer: Vec<i32>,
 }
 
 /// Solde d'un membre sur un exercice (lecture de `v_solde_membre_exercice`).

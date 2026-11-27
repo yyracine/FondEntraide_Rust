@@ -95,7 +95,7 @@ Les données nominatives ne sont **jamais** versionnées : `*.db`, `*.db-wal`,
 ```
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
-cargo test -p fonds-core          # 40 tests : 5 unitaires, 21 acceptation,
+cargo test -p fonds-core          # 50 tests : 8 unitaires, 28 acceptation,
                                   # 1 démo, 8 hiérarchie, 5 purge
 cargo test -p fonds-app           # 4 tests : aide embarquée, chemin de la base
 node tests/ui/fumee.mjs           # 110 appels Tauri simulés (Node requis)
@@ -244,7 +244,7 @@ ci-dessous).
 l'application) :
 
 - `cargo fmt --all --check` : OK ;
-- `cargo test -p fonds-core` : 40 tests, 0 échec (5 unitaires, 21 acceptation,
+- `cargo test -p fonds-core` : 50 tests, 0 échec (8 unitaires, 28 acceptation,
   1 démo, 8 hiérarchie, 5 purge) ;
 - `cargo test -p fonds-app` : 4 tests, 0 échec (les 3 ajoutés couvrent le chemin
   de la base) ;
