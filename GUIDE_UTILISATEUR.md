@@ -93,11 +93,11 @@ et verse 10 000 F voit donc 1 000 F sur décembre et 9 000 F répartis de janvie
 à septembre de l'année suivante ; ces mois sont marqués **« par anticipation »**
 dans l'aperçu.
 
-Si la répartition dépasse tout le dû connu, l'enregistrement est refusé :
-« 5 000 F dépassent tout le dû connu : 2 000 F ne peuvent pas être affectés.
-Ouvrez l'exercice suivant pour encaisser plus loin, ou baissez le montant. »
-Cliquez **Année suivante** (en haut de l'écran) pour créer l'exercice manquant,
-puis recommencez.
+Si une part du versement ne trouve aucune mensualité à régler, l'enregistrement
+est refusé et rien n'est écrit : « 2 000 F sur 5 000 F ne trouvent pas de
+mensualité à régler : tout le dû connu est couvert et un versement ne peut
+anticiper qu'un seul exercice. Baissez le montant. » Un montant qui couvre deux
+années se règle donc en plusieurs versements, chacun d'au plus un exercice.
 
 Après l'enregistrement, le reçu s'affiche sous le formulaire : numéro, montant,
 et la liste des mois couverts. Les soldes du tableau et les compteurs du haut se

@@ -1569,8 +1569,8 @@ function afficherApercu(plan) {
     const reste = document.createElement("p");
     reste.className = "repartition-reliquat";
     reste.textContent =
-      `${fcf(plan.reliquat)} dépassent tout le dû connu : ` +
-      "ouvrez l'année suivante pour encaisser plus loin, ou baissez le montant.";
+      `${fcf(plan.reliquat)} ne trouvent pas de mensualité à régler : tout le dû ` +
+      "connu est couvert et un versement ne peut anticiper qu'un seul exercice.";
     boite.append(reste);
   }
 

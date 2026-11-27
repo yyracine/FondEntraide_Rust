@@ -553,7 +553,7 @@ assert.match(
   "la création d'exercice est annoncée avant écriture",
 );
 assert.ok(
-  $("repartition").textContent.includes(`${fcf(3_000)} dépassent tout le dû connu`),
+  $("repartition").textContent.includes(`${fcf(3_000)} ne trouvent pas de mensualité`),
   "le reliquat est annoncé avant validation",
 );
 

@@ -20,8 +20,8 @@ pub enum Erreur {
     AucuneEcheance,
 
     #[error(
-        "{0} F dépassent tout le dû connu : {1} F ne peuvent pas être affectés. \
-         Ouvrez l'exercice suivant pour encaisser plus loin, ou baissez le montant."
+        "{1} F sur {0} F ne trouvent pas de mensualité à régler : tout le dû connu est \
+         couvert et un versement ne peut anticiper qu'un seul exercice. Baissez le montant."
     )]
     Reliquat(i64, i64),
 
