@@ -1746,7 +1746,6 @@ async function encaisser() {
     etat.exercices = await invoke("exercices");
     dessinerAnnees();
     dessinerAnneesFeuille();
-    majEntetes();
 
     await chargerResume();
   } catch (erreur) {
