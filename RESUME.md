@@ -34,7 +34,7 @@ de 54 feuilles.
 - **Changement de poste (13 novembre)** : l'application installée ne trouvait
   plus sa base ; le chemin est désormais résolu de façon portable (§4) et
   l'installeur a été reconstruit avec le correctif et le nouveau logo (§12).
-- Branche `main` synchronisée avec `origin` au 28 novembre, sur `ed0597d`
+- Branche `main` synchronisée avec `origin` au 28 novembre, sur `6f89740`
   (base de test anonymisée, 56 tests du cœur exécutés par la CI).
 - **Tests et CI (27–28 novembre)** : les 56 tests du cœur passent en local, et
   `.github/workflows/ci.yml` exécute désormais les 47 tests d'acceptation, de
@@ -368,7 +368,8 @@ sont détaillés au §13.
 ## 11. Dépôt
 
 - `origin` : https://github.com/yyracine/FondEntraide_Rust.git, branche `main`.
-- Derniers commits : `ed0597d` archive de livraison « poste-neuf » composée
+- Derniers commits : `6f89740` archive de livraison rangée dans `livraison/`,
+  hors de `target/`, `ed0597d` archive de livraison « poste-neuf » composée
   par un script (`scripts/archive-livraison.mjs`), `4ffdeb8` restauration de
   la clé et du raccourci
   garantie même quand le contrôle échoue (sauvegarde conservée), `33df213` clé
@@ -389,13 +390,13 @@ sont détaillés au §13.
 - CI : runs `46149701453` sur `90a06de`, `46151066307` sur `e7e4817`,
   `46157254923` sur `d5938fb`, `46161985548` sur `573819e`,
   `46174345391` (run 17) sur `d1626ec`, `46175998606` (run 18) sur `33df213`,
-  `46179693362` (run 19) sur `4ffdeb8`, `46180454504` (run 20) sur `917e96d`
-  et `46180959781` (run 21) sur `8a858fb` et `46182653538` (run 23) sur
-  `ed0597d`, verts sous `windows-latest`, avec
+  `46179693362` (run 19) sur `4ffdeb8`, `46180454504` (run 20) sur `917e96d`,
+  `46180959781` (run 21) sur `8a858fb`, `46182653538` (run 23) sur `ed0597d`
+  et `46184996890` (run 24) sur `6f89740`, verts sous `windows-latest`, avec
   leurs six étapes de contrôle vertes — formatage,
   clippy, « Base de test conforme » avant les tests du cœur, tests de la
   coquille, fumée de l'interface.
-- Convention : cette liste s'arrête au run 23. Un commit qui ne touche que ce
+- Convention : cette liste s'arrête au run 24. Un commit qui ne touche que ce
   journal n'y ajoute pas son propre run, sinon chaque mise à jour du §11
   demanderait un commit de plus pour consigner le run du commit précédent, sans
   fin. Seuls les commits de code, de tests ou de configuration y entrent, avec
