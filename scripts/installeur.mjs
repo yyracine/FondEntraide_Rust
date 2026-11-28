@@ -32,7 +32,6 @@ const conf = JSON.parse(
 );
 const produit = conf.productName;
 const version = conf.version;
-const identifiant = conf.identifier;
 
 const cible = path.join(racine, "target", "release");
 const exe = path.join(cible, "fonds-app.exe");
@@ -56,6 +55,7 @@ const installeur = path.join(
   `${produit}_${version}_x64-setup.exe`,
 );
 const dossierEssai = path.join(os.tmpdir(), "fonds-installeur-test");
+const dossierSauvegarde = path.join(os.tmpdir(), "fonds-installeur-sauvegarde");
 
 const dire = (message) => console.log(message);
 const echouer = (message) => {
@@ -264,10 +264,21 @@ const ps = (texte) => `'${texte.replace(/'/g, "''")}'`;
 function verifier() {
   dire("== contrôle : installation silencieuse, empreinte, désinstallation ==");
   fs.rmSync(dossierEssai, { recursive: true, force: true });
+  fs.rmSync(dossierSauvegarde, { recursive: true, force: true });
+  fs.mkdirSync(dossierSauvegarde, { recursive: true });
 
   const script = path.join(os.tmpdir(), "fonds-installeur-verif.ps1");
   const raccourci = "Microsoft\\Windows\\Start Menu\\Programs\\" + produit + ".lnk";
-  const cle = `HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${identifiant}`;
+  // NSIS nomme la clé d'après le produit, pas d'après l'identifiant Tauri.
+  const registre = `HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${produit}`;
+  const cle = `HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${produit}`;
+  const exportCle = path.join(dossierSauvegarde, "cle.reg");
+  const copieRaccourci = path.join(dossierSauvegarde, "raccourci.lnk");
+
+  // L'installation d'essai porte le même nom de produit : elle écrase la clé de
+  // désinstallation et le raccourci d'une éventuelle installation réelle, puis
+  // sa propre désinstallation les efface. On les met de côté, puis on les
+  // remet en place une fois le contrôle terminé.
   fs.writeFileSync(
     script,
     [
@@ -276,6 +287,20 @@ function verifier() {
       `$dossier = ${ps(dossierEssai)}`,
       `$raccourci = Join-Path $env:APPDATA ${ps(raccourci)}`,
       `$cle = ${ps(cle)}`,
+      `$registre = ${ps(registre)}`,
+      `$export = ${ps(exportCle)}`,
+      `$copie = ${ps(copieRaccourci)}`,
+      "$shell = New-Object -ComObject WScript.Shell",
+      "$cleAvant = Test-Path -LiteralPath $cle",
+      "$raccourciAvant = Test-Path -LiteralPath $raccourci",
+      "$cibleAvant = ''",
+      "if ($cleAvant) { & reg.exe export $registre $export /y | Out-Null }",
+      "if ($raccourciAvant) {",
+      "  Copy-Item -LiteralPath $raccourci -Destination $copie -Force",
+      "  $cibleAvant = $shell.CreateShortcut($raccourci).TargetPath",
+      "}",
+      '"cle-avant=" + $cleAvant',
+      '"raccourci-avant=" + $raccourciAvant',
       "$p = Start-Process -FilePath $installeur -ArgumentList @('/S', ('/D=' + $dossier)) -Wait -PassThru",
       '"installation=" + $p.ExitCode',
       "$chemin = Join-Path $dossier 'fonds-app.exe'",
@@ -287,6 +312,14 @@ function verifier() {
       '"dossier-apres=" + (Test-Path -LiteralPath $dossier)',
       '"raccourci-apres=" + (Test-Path -LiteralPath $raccourci)',
       '"cle-apres=" + (Test-Path -LiteralPath $cle)',
+      "if ($cleAvant) { & reg.exe import $export | Out-Null }",
+      "if ($raccourciAvant) { Copy-Item -LiteralPath $copie -Destination $raccourci -Force }",
+      "$cibleApres = ''",
+      "if (Test-Path -LiteralPath $raccourci) { $cibleApres = $shell.CreateShortcut($raccourci).TargetPath }",
+      '"cle-restauree=" + (Test-Path -LiteralPath $cle)',
+      '"raccourci-restaure=" + (Test-Path -LiteralPath $raccourci)',
+      '"raccourci-cible-avant=" + $cibleAvant',
+      '"raccourci-cible-apres=" + $cibleApres',
     ].join("\r\n") + "\r\n",
   );
 
@@ -320,7 +353,24 @@ function verifier() {
     ["dossier-apres", "False", "le dossier d'installation survit à la désinstallation"],
     ["raccourci-apres", "False", "le raccourci survit à la désinstallation"],
     ["cle-apres", "False", "la clé de désinstallation survit"],
+    [
+      "cle-restauree",
+      mesures["cle-avant"],
+      "la clé de désinstallation de l'installation réelle n'a pas été restaurée",
+    ],
+    [
+      "raccourci-restaure",
+      mesures["raccourci-avant"],
+      "le raccourci de l'installation réelle n'a pas été restauré",
+    ],
   ];
+  if (mesures["raccourci-avant"] === "True") {
+    attendus.push([
+      "raccourci-cible-apres",
+      mesures["raccourci-cible-avant"],
+      "le raccourci restauré ne pointe plus vers l'application installée",
+    ]);
+  }
   const echecs = attendus.filter(
     ([cleMesure, valeur]) => mesures[cleMesure] !== valeur,
   );
@@ -339,7 +389,11 @@ function verifier() {
     );
   }
   fs.rmSync(dossierEssai, { recursive: true, force: true });
+  fs.rmSync(dossierSauvegarde, { recursive: true, force: true });
   dire(`empreinte de l'exécutable installé identique : ${reference.slice(0, 12)}…`);
+  if (mesures["cle-avant"] === "True" || mesures["raccourci-avant"] === "True") {
+    dire("installation réelle présente : clé et raccourci sauvegardés puis restaurés.");
+  }
 }
 
 /* -------------------------------- enfant ------------------------------- */

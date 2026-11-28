@@ -193,10 +193,13 @@ seule commande synchrone qui peut être coupée.
 
 Tout ce §6 est scripté : `node scripts/installeur.mjs` lance le build MSVC,
 réapplique le correctif sur le `utils.nsh` régénéré, relance `makensis`,
-recopie l'installeur et le vérifie — installation silencieuse dans `%TEMP%`,
-empreinte de l'exécutable installé comparée à `target/release/fonds-app.exe`,
-raccourci du menu Démarrer, puis désinstallation et contrôle des restes. La
-procédure manuelle ci-dessous reste la référence quand le script s'arrête.
+recopie l'installeur et le vérifie : installation silencieuse dans `%TEMP%`,
+empreinte de l'exécutable installé comparée à celle de
+`target/release/fonds-app.exe`, raccourci du menu Démarrer, puis
+désinstallation et contrôle des restes. La clé de désinstallation et le
+raccourci d'une installation réelle sont mis de côté puis restaurés, l'essai
+portant le même nom de produit. La procédure manuelle ci-dessous reste la
+référence quand le script s'arrête.
 
 ```
 npm i --no-save --prefix target/tauri-cli/wrapper @tauri-apps/cli@2
@@ -347,20 +350,22 @@ sont détaillés au §13.
 ## 11. Dépôt
 
 - `origin` : https://github.com/yyracine/FondEntraide_Rust.git, branche `main`.
-- Derniers commits : `573819e` colonne Adhésion unifiée et trois cas de fumée
-  (soldée, non versée, sans adhésion), `d5938fb` colonne Adhésion au tableau,
-  aux exports CSV et à la liste imprimée, `e7e4817` test d'alignement du
-  script local sur la CI, `90a06de` sixième étape de `scripts/verifier.sh`
-  (base de test vérifiée aussi en local), `6df468d` base de test anonymisée et
-  56 tests dans la CI,
+- Derniers commits : `d1626ec` script d'installeur NSIS versionné (correctif
+  `utils.nsh` et contrôle automatiques), `573819e` colonne Adhésion unifiée
+  et trois cas de fumée (soldée, non versée, sans adhésion), `d5938fb`
+  colonne Adhésion au tableau, aux exports CSV et à la liste imprimée,
+  `e7e4817` test d'alignement du script local sur la CI, `90a06de` sixième
+  étape de `scripts/verifier.sh` (base de test vérifiée aussi en local),
+  `6df468d` base de test anonymisée et 56 tests dans la CI,
   `a965ee3` script d'aide-mémoire, `fa54331` CI limitée aux tests qui se
   passent de la base, `1606c33` correctif d'anticipation et cinq tests,
   `24c8776` première CI, `3174210` aide-mémoire au niveau du code et caches
   ignorés, `c05877d` exercice orphelin conservé, `0eb4046` script de
   vérification.
 - CI : runs `46149701453` sur `90a06de`, `46151066307` sur `e7e4817`,
-  `46157254923` sur `d5938fb` et `46161985548` sur `573819e`, verts sous
-  `windows-latest`, avec leurs six étapes de contrôle vertes — formatage,
+  `46157254923` sur `d5938fb`, `46161985548` sur `573819e` et
+  `46174345391` (run 17) sur `d1626ec`, verts sous `windows-latest`, avec
+  leurs six étapes de contrôle vertes — formatage,
   clippy, « Base de test conforme » avant les tests du cœur, tests de la
   coquille, fumée de l'interface.
 - Aucun fichier de données nominatives n'a jamais été commité. Une seule base
