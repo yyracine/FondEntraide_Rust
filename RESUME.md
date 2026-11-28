@@ -311,6 +311,20 @@ compare les six commandes dans l'ordre — toolchains du poste et
 qu'elles se séparent. Le test voyage dans l'étape « Tests de la coquille » déjà
 présente : aucune étape de plus en CI, et la coquille passe de 5 à 6 tests.
 
+Toujours le 28 novembre : la colonne **Adhésion** apparaît dans le tableau,
+les deux exports CSV et la liste imprimée (`d5938fb`), puis reçoit un seul
+sens (`573819e`). Partout, elle donne la part des frais **déjà versée** :
+`0` tant que rien n'est versé, `2 000` une fois soldés, cellule vide — le
+« — » du tableau — quand l'exercice n'en porte pas. Le mot « réglé » quitte
+les cellules et reste dans l'infobulle, qui rappelle le montant des frais et
+ce qu'il en reste ; le dû total reste lisible dans **Reste**, qui inclut
+toujours l'adhésion. Le test de fumée couvre les trois cas, au tableau comme
+à l'export (soldée à 2 000, non versée à 0, sans adhésion : « — » et cellule
+vide), grâce à deux fixtures ajoutées à la liste complète ; le guide (§5 et
+§6) décrit ce sens unique et `ui/aide/guide.html` est régénéré par
+`scripts/docs.mjs`. `./scripts/verifier.sh` vert (6 étapes), run
+`46161985548` vert sur `windows-latest`.
+
 Restent des décisions optionnelles :
 
 1. Signer l'installeur si l'application est diffusée par téléchargement
@@ -325,16 +339,20 @@ sont détaillés au §13.
 ## 11. Dépôt
 
 - `origin` : https://github.com/yyracine/FondEntraide_Rust.git, branche `main`.
-- Derniers commits : `e7e4817` test d'alignement du script local sur la CI,
-  `90a06de` sixième étape de `scripts/verifier.sh` (base de test vérifiée aussi
-  en local), `6df468d` base de test anonymisée et 56 tests dans la CI,
+- Derniers commits : `573819e` colonne Adhésion unifiée et trois cas de fumée
+  (soldée, non versée, sans adhésion), `d5938fb` colonne Adhésion au tableau,
+  aux exports CSV et à la liste imprimée, `e7e4817` test d'alignement du
+  script local sur la CI, `90a06de` sixième étape de `scripts/verifier.sh`
+  (base de test vérifiée aussi en local), `6df468d` base de test anonymisée et
+  56 tests dans la CI,
   `a965ee3` script d'aide-mémoire, `fa54331` CI limitée aux tests qui se
   passent de la base, `1606c33` correctif d'anticipation et cinq tests,
   `24c8776` première CI, `3174210` aide-mémoire au niveau du code et caches
   ignorés, `c05877d` exercice orphelin conservé, `0eb4046` script de
   vérification.
-- CI : runs `46149701453` sur `90a06de` et `46151066307` sur `e7e4817`, verts
-  sous `windows-latest`, avec leurs six étapes de contrôle vertes — formatage,
+- CI : runs `46149701453` sur `90a06de`, `46151066307` sur `e7e4817`,
+  `46157254923` sur `d5938fb` et `46161985548` sur `573819e`, verts sous
+  `windows-latest`, avec leurs six étapes de contrôle vertes — formatage,
   clippy, « Base de test conforme » avant les tests du cœur, tests de la
   coquille, fumée de l'interface.
 - Aucun fichier de données nominatives n'a jamais été commité. Une seule base
