@@ -356,6 +356,19 @@ depuis `target/livraison` puis `livraison/` (2 932 124 o). Éprouvé : nominal
 vert, refus quand l'application tourne, `--base` inexistant ou sans valeur
 rejeté.
 
+Toujours le 28 novembre : l'archive posée hors du dépôt est relue de bout en
+bout. `tar.exe -xf` la décompresse sans erreur dans `%TEMP%` et rend ses trois
+pièces — installeur 2 820 214 o, `cotisations_v2.db` 458 752 o, `LISEZ-MOI.txt`
+2 483 o. `cmp` et l'empreinte `6e1ed9b2…c55682` confirment que la base extraite
+est identique à l'octet près à `D:\Applications\Fonds d'Entraide\cotisations_v2.db`,
+et l'installeur extrait porte l'empreinte `fd627ac6…e21677` de
+`target/release/bundle/nsis\Fonds d'Entraide_0.1.0_x64-setup.exe` : les deux
+viennent du même build. Le `LISEZ-MOI` (UTF-8, CRLF, daté du 28/11/2026) cite
+les noms et les deux empreintes justes, et donne `%APPDATA%\bj.fonds.entraide`,
+conforme à l'identifiant `bj.fonds.entraide` de `src-tauri/tauri.conf.json`, ou
+le dossier d'installation comme second emplacement. Le dossier temporaire a été
+supprimé ensuite : cette vérification n'écrit rien dans le dépôt.
+
 Restent des décisions optionnelles :
 
 1. Signer l'installeur si l'application est diffusée par téléchargement
