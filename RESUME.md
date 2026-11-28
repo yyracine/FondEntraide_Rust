@@ -5,7 +5,7 @@
 > prochaines étapes. La documentation de l'ancienne version Python est archivée
 > dans `docs/historique/`.
 >
-> Dernière mise à jour : 27 novembre 2026.
+> Dernière mise à jour : 28 novembre 2026.
 
 ## 1. Le projet en une phrase
 
@@ -14,7 +14,7 @@ familles, 46 lignées, 391 familles, 599 membres), devenu une application de
 bureau Windows en Rust / Tauri 2, alimentée à l'origine par un classeur Excel
 de 54 feuilles.
 
-## 2. État au 27 novembre 2026
+## 2. État au 28 novembre 2026
 
 - **Portage terminé** : métier dans `core/`, coquille Tauri dans `src-tauri/`,
   interface dans `ui/`. L'ancienne application Python (Tkinter) a été retirée
@@ -34,14 +34,16 @@ de 54 feuilles.
 - **Changement de poste (13 novembre)** : l'application installée ne trouvait
   plus sa base ; le chemin est désormais résolu de façon portable (§4) et
   l'installeur a été reconstruit avec le correctif et le nouveau logo (§12).
-- Branche `main` synchronisée avec `origin` au 27 novembre, sur `a965ee3`
-  (aide-mémoire, correctif d'anticipation, CI). La base de test anonymisée
-  décrite ci-après est encore dans l'arbre de travail, pas commitée.
-- **Tests et CI (27 novembre)** : les 56 tests du cœur passent en local, et
+- Branche `main` synchronisée avec `origin` au 28 novembre, sur `6df468d`
+  (base de test anonymisée, 56 tests du cœur exécutés par la CI).
+- **Tests et CI (27–28 novembre)** : les 56 tests du cœur passent en local, et
   `.github/workflows/ci.yml` exécute désormais les 47 tests d'acceptation, de
   hiérarchie et de purge sur `core/tests/base_test.db` — copie anonymisée de
-  l'historique — sans jamais disposer de `cotisations_v2.db`. Reste à commiter
-  puis à lire le premier passage.
+  l'historique — sans jamais disposer de `cotisations_v2.db`. Le commit
+  `6df468d` est poussé sur `main` et son premier passage de CI est vert : run
+  `46144498400`, sur `windows-latest`, formatage, clippy, tests du cœur, tests
+  de la coquille et fumée de l'interface, avec les 56 tests du cœur au lieu
+  des 9 que la CI se permettait auparavant.
 - **Application installée sur le poste (14 novembre)** : installeur NSIS posé,
   `cotisations_v2.db` déposée à côté de l'exécutable, aide, impression et
   encaissement vérifiés à l'écran.
@@ -264,13 +266,16 @@ Fait le 14 novembre : commit et push (`b81f9c5`), installation de l'installeur
 avec sa base, vérification à l'écran de l'aide, de l'impression et d'un
 encaissement.
 
-En cours au 27 novembre, à terminer à la prochaine session : committer puis
-pousser la base de test anonymisée (`core/tests/base_test.db`,
-`scripts/base_test.py`, `core/tests/commun/`, les trois suites,
-`.gitignore`, `ci.yml`, ce RESUME), puis lire le premier passage de la CI qui
-lance les 56 tests du cœur. Les vérifications locales sont déjà vertes :
-`cargo test -p fonds-core` (56 tests), `cargo fmt --all --check`,
-`cargo clippy --workspace --all-targets -- -D warnings`.
+Fait le 27–28 novembre : commit `6df468d` et push sur `main` de la base de test
+anonymisée (`core/tests/base_test.db`, `scripts/base_test.py`,
+`core/tests/commun/`, les trois suites, `.gitignore`, `ci.yml`, ce RESUME),
+puis lecture du premier passage de la CI. Run `46144498400` vert sur
+`windows-latest` : les cinq étapes passent (formatage, clippy, tests du cœur,
+tests de la coquille, fumée de l'interface) et `cargo test -p fonds-core` y
+exécute bien les 56 tests du cœur — 8 unitaires, 34 acceptation,
+1 démonstration, 8 hiérarchie, 5 purge — sur la base anonymisée, sans
+`cotisations_v2.db`. Vérifications locales vertes au même moment :
+`./scripts/verifier.sh` (5 étapes) et `cargo test -p fonds-core` (56 tests).
 
 Restent des décisions optionnelles :
 
@@ -286,7 +291,8 @@ sont détaillés au §13.
 ## 11. Dépôt
 
 - `origin` : https://github.com/yyracine/FondEntraide_Rust.git, branche `main`.
-- Derniers commits : `a965ee3` script d'aide-mémoire, `fa54331` CI limitée aux
+- Derniers commits : `6df468d` base de test anonymisée et 56 tests dans la CI,
+  `a965ee3` script d'aide-mémoire, `fa54331` CI limitée aux
   tests qui se passent de la base, `1606c33` correctif d'anticipation et cinq
   tests, `24c8776` première CI, `3174210` aide-mémoire au niveau du code et
   caches ignorés, `c05877d` exercice orphelin conservé, `0eb4046` script de
