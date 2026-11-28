@@ -127,6 +127,13 @@ est ignorée par `*.db` puis réactivée par `!core/tests/base_test.db`, et son
 contenu ne porte plus un seul nom, prénom, téléphone ou note, ni une date ou un
 versement encore rattaché à son membre réel (voir §3).
 
+Cette copie est vérifiée, pas seulement lue : `python scripts/base_test.py
+--verifier` la relit en lecture seule et échoue si un chiffre a bougé — schéma
+v3, 7 clans, 391 familles, 599 membres, 227 versements, 1 807 000 F affectés —
+ou si `integrity_check` ou `foreign_key_check` se plaignent. Sans cette garde,
+une base tronquée ou remplacée en silence laisserait les 47 tests
+d'intégration verts sans rien prouver.
+
 ## 5. Vérifier avant de livrer
 
 ```
@@ -150,11 +157,25 @@ cargo +stable-x86_64-pc-windows-gnu test -p fonds-app    # 5 tests : les deux
 node tests/ui/fumee.mjs                                  # 112 appels Tauri simulés
 ```
 
+Une sixième vérification, que `scripts/verifier.sh` ne lance pas — elle ne
+compile rien et prend moins d'une seconde —, contrôle la base de test :
+
+```
+python scripts/base_test.py --verifier   # schéma v3, 7 clans, 391 familles,
+                                         # 599 membres, 227 versements,
+                                         # 1 807 000 F affectés
+```
+
 Ces contrôles tournent aussi sur GitHub Actions (`.github/workflows/ci.yml`), à
-chaque poussée sur `main` et à chaque demande de fusion. La CI n'a pas la base
-réelle : `cargo test -p fonds-core` y travaille sur `core/tests/base_test.db`,
-la copie anonymisée versionnée, si bien qu'elle exécute les 56 tests du cœur au
-lieu d'en sauter 47.
+chaque poussée sur `main` et à chaque demande de fusion, avec cette sixième
+étape en plus : « Base de test conforme » rejoue `python scripts/base_test.py
+--verifier` juste avant les tests du cœur. La CI n'a pas la base réelle :
+`cargo test -p fonds-core` y travaille sur `core/tests/base_test.db`, la copie
+anonymisée versionnée, si bien qu'elle exécute les 56 tests du cœur au lieu d'en
+sauter 47. Comme les journaux du runner ne se lisent pas sans jeton, deux gardes
+rendent le succès parlant : l'étape du cœur compte les tests réellement
+exécutés et échoue si leur total n'est pas 56, et l'étape de conformité échoue
+dès qu'un chiffre de la base a bougé.
 
 Si l'application est ouverte pendant la vérification, `fonds-app.exe` verrouille
 `target-gnu/debug/build/fonds-app/…/libresource.a` : le script de compilation
