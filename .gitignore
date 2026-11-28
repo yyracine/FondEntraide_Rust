@@ -13,6 +13,11 @@
 *.db-shm
 *.xlsx
 
+# Exception : la copie **anonymisée** qui sert aux tests d'intégration de la CI.
+# Aucun nom, prénom, téléphone ni note réels n'y subsiste (voir
+# `scripts/base_test.py`, qui le vérifie avant d'écrire).
+!core/tests/base_test.db
+
 # Sauvegardes et exports locaux (données nominatives)
 sauvegardes/
 exports/

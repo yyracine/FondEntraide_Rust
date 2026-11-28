@@ -2,24 +2,13 @@
 //! leurs tarifs en place, ne jamais réattribuer un numéro de reçu, et toujours
 //! partir d'une copie de sécurité vérifiée.
 
-use std::path::PathBuf;
+mod commun;
 
 use fonds_core::{db, purge, sauvegardes, Erreur};
 use rusqlite::Connection;
 
 fn base() -> (tempfile::TempDir, Connection) {
-    let dir = tempfile::tempdir().expect("dossier temporaire");
-    let chemin = dir.path().join("cotisations.db");
-    let source = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .expect("racine du projet")
-        .join("cotisations_v2.db");
-    std::fs::copy(&source, &chemin).unwrap_or_else(|e| {
-        panic!(
-            "copie de {} impossible ({e}) : lancer `python migrer_v2.py` d'abord",
-            source.display()
-        )
-    });
+    let (dir, chemin) = commun::copie();
     (dir, db::ouvrir(&chemin).expect("ouverture"))
 }
 

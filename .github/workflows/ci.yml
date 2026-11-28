@@ -1,14 +1,18 @@
 name: Vérifications
 
-# Les contrôles de `scripts/verifier.sh` qui se passent des données réelles :
-# formatage, clippy, tests du cœur sans la base privée, tests de la coquille,
-# test de fumée de l'interface. Le passage par `target-clippy/` du script
-# local n'a pas lieu d'être ici : aucune application ouverte ne verrouille
-# `target/`.
+# Les contrôles de `scripts/verifier.sh` qui ne dépendent d'aucune donnée
+# privée : formatage, clippy, tests du cœur, tests de la coquille, test de
+# fumée de l'interface. Le passage par `target-clippy/` du script local n'a pas
+# lieu d'être ici : aucune application ouverte ne verrouille `target/`.
 #
 # Windows et non Linux : l'application est livrée en Windows, la coquille
 # s'y compile sans bibliothèque système supplémentaire (WebKitGTK, GTK), et
 # c'est la toolchain MSVC qui sert de référence.
+#
+# `cotisations_v2.db` — les données nominatives des 599 membres, `*.db` ignoré —
+# n'est pas nécessaire : les suites `acceptation`, `hierarchie` et `purge`
+# tournent sur `core/tests/base_test.db`, sa copie **anonymisée** versionnée
+# avec le code (fabriquée et contrôlée par `scripts/base_test.py`).
 
 on:
   push:
@@ -49,14 +53,13 @@ jobs:
       - name: Clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
 
-      # `cotisations_v2.db` reste hors du dépôt (données nominatives des
-      # 599 membres, `*.db` ignoré) : `acceptation`, `hierarchie` et `purge`
-      # en copient une base et échouent sur un runner neuf. Ces trois suites
-      # restent dans `scripts/verifier.sh`, sur la machine qui détient la
-      # base ; ici on garde les tests sans données : les huit tests unitaires
-      # du cœur et celui de la base de démonstration.
-      - name: Tests du cœur (hors base privée)
-        run: cargo test -p fonds-core --lib --test demo
+      # `base_test.db` a la forme exacte de l'historique du Fonds — mêmes
+      # identifiants, mêmes liens de parenté, mêmes dates et statuts, mêmes
+      # exercices, mêmes montants, mêmes numéros de reçu — et aucun nom :
+      # les 47 tests d'acceptation, de hiérarchie et de purge passent donc ici
+      # comme sur le poste, sans que la CI approche les données réelles.
+      - name: Tests du cœur
+        run: cargo test -p fonds-core
 
       - name: Tests de la coquille
         run: cargo test -p fonds-app

@@ -5,7 +5,7 @@
 > prochaines étapes. La documentation de l'ancienne version Python est archivée
 > dans `docs/historique/`.
 >
-> Dernière mise à jour : 14 novembre 2026.
+> Dernière mise à jour : 27 novembre 2026.
 
 ## 1. Le projet en une phrase
 
@@ -14,7 +14,7 @@ familles, 46 lignées, 391 familles, 599 membres), devenu une application de
 bureau Windows en Rust / Tauri 2, alimentée à l'origine par un classeur Excel
 de 54 feuilles.
 
-## 2. État au 14 novembre 2026
+## 2. État au 27 novembre 2026
 
 - **Portage terminé** : métier dans `core/`, coquille Tauri dans `src-tauri/`,
   interface dans `ui/`. L'ancienne application Python (Tkinter) a été retirée
@@ -34,8 +34,14 @@ de 54 feuilles.
 - **Changement de poste (13 novembre)** : l'application installée ne trouvait
   plus sa base ; le chemin est désormais résolu de façon portable (§4) et
   l'installeur a été reconstruit avec le correctif et le nouveau logo (§12).
-- Branche `main` synchronisée avec `origin` au 13 novembre ; commit `b81f9c5`
-  poussé (correctif du chemin, logo, documentation).
+- Branche `main` synchronisée avec `origin` au 27 novembre, sur `a965ee3`
+  (aide-mémoire, correctif d'anticipation, CI). La base de test anonymisée
+  décrite ci-après est encore dans l'arbre de travail, pas commitée.
+- **Tests et CI (27 novembre)** : les 56 tests du cœur passent en local, et
+  `.github/workflows/ci.yml` exécute désormais les 47 tests d'acceptation, de
+  hiérarchie et de purge sur `core/tests/base_test.db` — copie anonymisée de
+  l'historique — sans jamais disposer de `cotisations_v2.db`. Reste à commiter
+  puis à lire le premier passage.
 - **Application installée sur le poste (14 novembre)** : installeur NSIS posé,
   `cotisations_v2.db` déposée à côté de l'exécutable, aide, impression et
   encaissement vérifiés à l'écran.
@@ -51,6 +57,7 @@ de 54 feuilles.
 | `scripts/docs.mjs` | Génère `ui/aide/guide.html` depuis `GUIDE_UTILISATEUR.md` |
 | `scripts/logo.mjs` | Génère `ui/logo.svg` et les icônes `src-tauri/icons/` |
 | `scripts/aide-memoire.sh` | Imprime `aide-memoire.pdf` depuis `aide-memoire.html` et contrôle la page |
+| `scripts/base_test.py` | Fabrique et contrôle la base de test anonymisée des suites |
 | `scripts/verifier.sh` | Enchaîne fmt, clippy, tests et fumée UI (`./scripts/verifier.sh`) |
 | `tests/ui/fumee.mjs` | Test de fumée de l'interface avec un faux DOM |
 | `GUIDE_UTILISATEUR.md` | Mode d'emploi du caissier (source du guide intégré) |
@@ -76,6 +83,22 @@ Points structurants :
   anticipation, refus d'un versement trop gros). Edge inscrit la date
   d'impression dans le fichier : le PDF ne sera jamais identique à l'octet,
   seulement à la page.
+- `core/tests/base_test.db` est la base des suites `acceptation`, `hierarchie`
+  et `purge` : une copie **anonymisée et brouillée** de l'historique, fabriquée
+  par `python scripts/base_test.py` à partir de la base réelle — ouverte en
+  lecture seule — et versionnée pour que la CI n'ait jamais besoin des
+  599 membres. Elle garde les chiffres que les tests figent (identifiants,
+  liens de parenté, exercices, échéances, montants, 7 clans, 391 familles,
+  599 membres, 227 versements, 1 807 000 F), mais aucun quasi-identifiant ne
+  désigne plus personne : noms, prénoms, téléphones et notes remplacés par des
+  rangs, sexes et ordres de fratrie redistribués entre les membres, dates
+  d'entrée, de sortie et de statut décalées de quelques jours par membre,
+  versements réattribués à un autre membre avec une date décalée dans la même
+  année et des numéros de reçu redistribués dans l'année. Le script relit la
+  copie et refuse de l'écrire si un nom réel subsiste, si une valeur de sexe,
+  d'ordre de fratrie ou de reçu a disparu, si un versement est resté sur son
+  membre d'origine ou si un chiffre a bougé. `FONDS_BASE=cotisations_v2.db cargo
+  test -p fonds-core` rejoue les mêmes suites sur une autre base.
 - L'aide s'affiche dans une `iframe srcdoc` alimentée par la commande
   `lire_aide` ; les deux documents sont compilés dans le binaire.
 
@@ -97,6 +120,10 @@ démonstration, tout se passe dans `%TEMP%\fonds-entraide-demo.db`.
 
 Les données nominatives ne sont **jamais** versionnées : `*.db`, `*.db-wal`,
 `*.db-shm`, `*.xlsx`, `sauvegardes/` et `exports/` sont dans `.gitignore`.
+Seule exception, `core/tests/base_test.db`, la base de test anonymisée : elle
+est ignorée par `*.db` puis réactivée par `!core/tests/base_test.db`, et son
+contenu ne porte plus un seul nom, prénom, téléphone ou note, ni une date ou un
+versement encore rattaché à son membre réel (voir §3).
 
 ## 5. Vérifier avant de livrer
 
@@ -120,6 +147,12 @@ cargo +stable-x86_64-pc-windows-gnu test -p fonds-app    # 5 tests : les deux
                                                          # chemin de la base
 node tests/ui/fumee.mjs                                  # 112 appels Tauri simulés
 ```
+
+Ces contrôles tournent aussi sur GitHub Actions (`.github/workflows/ci.yml`), à
+chaque poussée sur `main` et à chaque demande de fusion. La CI n'a pas la base
+réelle : `cargo test -p fonds-core` y travaille sur `core/tests/base_test.db`,
+la copie anonymisée versionnée, si bien qu'elle exécute les 56 tests du cœur au
+lieu d'en sauter 47.
 
 Si l'application est ouverte pendant la vérification, `fonds-app.exe` verrouille
 `target-gnu/debug/build/fonds-app/…/libresource.a` : le script de compilation
@@ -231,6 +264,14 @@ Fait le 14 novembre : commit et push (`b81f9c5`), installation de l'installeur
 avec sa base, vérification à l'écran de l'aide, de l'impression et d'un
 encaissement.
 
+En cours au 27 novembre, à terminer à la prochaine session : committer puis
+pousser la base de test anonymisée (`core/tests/base_test.db`,
+`scripts/base_test.py`, `core/tests/commun/`, les trois suites,
+`.gitignore`, `ci.yml`, ce RESUME), puis lire le premier passage de la CI qui
+lance les 56 tests du cœur. Les vérifications locales sont déjà vertes :
+`cargo test -p fonds-core` (56 tests), `cargo fmt --all --check`,
+`cargo clippy --workspace --all-targets -- -D warnings`.
+
 Restent des décisions optionnelles :
 
 1. Signer l'installeur si l'application est diffusée par téléchargement
@@ -245,11 +286,14 @@ sont détaillés au §13.
 ## 11. Dépôt
 
 - `origin` : https://github.com/yyracine/FondEntraide_Rust.git, branche `main`.
-- Derniers commits : `b81f9c5` chemin de la base portable et logo, `7ec1d82`
-  mise à jour du RESUME, `920f1cb` archive des documents Python, `f76debf`
-  section sécurité du README, `aad505e` retrait de l'application Python,
-  `dc2339d` correctifs de sécurité, `8f824e8` aide intégrée.
-- Aucun fichier de données nominatives n'a jamais été commité.
+- Derniers commits : `a965ee3` script d'aide-mémoire, `fa54331` CI limitée aux
+  tests qui se passent de la base, `1606c33` correctif d'anticipation et cinq
+  tests, `24c8776` première CI, `3174210` aide-mémoire au niveau du code et
+  caches ignorés, `c05877d` exercice orphelin conservé, `0eb4046` script de
+  vérification.
+- Aucun fichier de données nominatives n'a jamais été commité. Une seule base
+  est versionnée : `core/tests/base_test.db`, la copie anonymisée de
+  l'historique, sans un nom, un prénom, un téléphone ni une note réels.
 
 ## 12. État du poste — toolchain installée (13 novembre 2026)
 

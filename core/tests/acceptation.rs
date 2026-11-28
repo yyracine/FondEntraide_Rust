@@ -1,7 +1,10 @@
 //! Tests d'acceptation du §5.2 de `docs/historique/PLAN_MIGRATION_RUST.md`.
 //!
-//! Chaque test travaille sur une **copie** de `cotisations_v2.db` : la base
-//! migrée n'est jamais modifiée. Si elle manque, lancer `python migrer_v2.py`.
+//! Chaque test travaille sur une **copie** de `core/tests/base_test.db`, la
+//! base de test anonymisée versionnée : la CI les exécute sans les données
+//! nominatives des 599 membres. `FONDS_BASE` désigne une autre base.
+
+mod commun;
 
 use std::path::PathBuf;
 
@@ -17,18 +20,7 @@ struct Base {
 }
 
 fn base() -> Base {
-    let dir = tempfile::tempdir().expect("dossier temporaire");
-    let chemin = dir.path().join("cotisations.db");
-    let source = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .expect("racine du projet")
-        .join("cotisations_v2.db");
-    std::fs::copy(&source, &chemin).unwrap_or_else(|e| {
-        panic!(
-            "copie de {} impossible ({e}) : lancer `python migrer_v2.py` d'abord",
-            source.display()
-        )
-    });
+    let (dir, chemin) = commun::copie();
     Base { _dir: dir, chemin }
 }
 

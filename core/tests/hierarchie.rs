@@ -1,25 +1,15 @@
-//! Vérifie les lectures qui alimentent l'interface, sur une copie de la base
-//! migrée : chaque écran doit trouver ses données sans requête par ligne.
+//! Vérifie les lectures qui alimentent l'interface, sur une copie de la base de
+//! test anonymisée : chaque écran doit trouver ses données sans requête par
+//! ligne.
 
-use std::path::PathBuf;
+mod commun;
 
 use chrono::{Datelike, NaiveDate};
 use fonds_core::{db, hierarchie, ventilation};
 use rusqlite::{params, Connection};
 
 fn base() -> (tempfile::TempDir, Connection) {
-    let dir = tempfile::tempdir().expect("dossier temporaire");
-    let chemin = dir.path().join("cotisations.db");
-    let source = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .expect("racine du projet")
-        .join("cotisations_v2.db");
-    std::fs::copy(&source, &chemin).unwrap_or_else(|e| {
-        panic!(
-            "copie de {} impossible ({e}) : lancer `python migrer_v2.py` d'abord",
-            source.display()
-        )
-    });
+    let (dir, chemin) = commun::copie();
     (dir, db::ouvrir(&chemin).expect("ouverture"))
 }
 
