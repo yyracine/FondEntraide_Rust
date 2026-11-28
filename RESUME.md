@@ -374,11 +374,17 @@ sont détaillés au §13.
 - CI : runs `46149701453` sur `90a06de`, `46151066307` sur `e7e4817`,
   `46157254923` sur `d5938fb`, `46161985548` sur `573819e`,
   `46174345391` (run 17) sur `d1626ec`, `46175998606` (run 18) sur `33df213`,
-  `46179693362` (run 19) sur `4ffdeb8` et `46180454504` (run 20) sur
-  `917e96d`, verts sous `windows-latest`, avec
+  `46179693362` (run 19) sur `4ffdeb8`, `46180454504` (run 20) sur `917e96d`
+  et `46180959781` (run 21) sur `8a858fb`, verts sous `windows-latest`, avec
   leurs six étapes de contrôle vertes — formatage,
   clippy, « Base de test conforme » avant les tests du cœur, tests de la
   coquille, fumée de l'interface.
+- Convention : cette liste s'arrête au run 21. Un commit qui ne touche que ce
+  journal n'y ajoute pas son propre run, sinon chaque mise à jour du §11
+  demanderait un commit de plus pour consigner le run du commit précédent, sans
+  fin. Seuls les commits de code, de tests ou de configuration y entrent, avec
+  leur run une fois vert ; pour un commit de journal, l'historique Git et
+  l'onglet Actions suffisent.
 - Aucun fichier de données nominatives n'a jamais été commité. Une seule base
   est versionnée : `core/tests/base_test.db`, la copie anonymisée de
   l'historique, sans un nom, un prénom, un téléphone ni une note réels.
