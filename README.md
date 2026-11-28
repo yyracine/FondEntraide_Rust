@@ -119,7 +119,12 @@ pas chiffrées au repos — elles sont protégées par la session Windows.
 
 `src-tauri/tauri.conf.json` est prêt pour NSIS (installation par utilisateur,
 interface en français, icône `src-tauri/icons/icon.ico`). Le CLI Tauri
-s'installe sans compilation, avec le paquet npm officiel :
+s'installe sans compilation, avec le paquet npm officiel.
+
+`node scripts/installeur.mjs` enchaîne tout cela : build MSVC, correctif NSIS
+réappliqué sur le `utils.nsh` régénéré, réempaquetage et contrôle par une
+installation silencieuse temporaire. Les commandes ci-dessous restent utiles à
+la main, notamment pour lire un journal de build :
 
 ```
 npm i --no-save --prefix target/tauri-cli/wrapper @tauri-apps/cli@2

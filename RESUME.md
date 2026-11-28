@@ -61,6 +61,7 @@ de 54 feuilles.
 | `scripts/aide-memoire.sh` | Imprime `aide-memoire.pdf` depuis `aide-memoire.html` et contrôle la page |
 | `scripts/base_test.py` | Fabrique et contrôle la base de test anonymisée des suites |
 | `scripts/verifier.sh` | Enchaîne fmt, clippy, base de test, tests et fumée UI (`./scripts/verifier.sh`) |
+| `scripts/installeur.mjs` | Régénère l'installeur NSIS, correctif `utils.nsh` compris, et le contrôle (`node scripts/installeur.mjs`) |
 | `tests/ui/fumee.mjs` | Test de fumée de l'interface avec un faux DOM |
 | `GUIDE_UTILISATEUR.md` | Mode d'emploi du caissier (source du guide intégré) |
 | `docs/historique/` | Documents de la version Python et de la migration |
@@ -189,6 +190,13 @@ journal et un marqueur `FINI`, puis surveiller le fichier, plutôt qu'en une
 seule commande synchrone qui peut être coupée.
 
 ## 6. Installeur Windows
+
+Tout ce §6 est scripté : `node scripts/installeur.mjs` lance le build MSVC,
+réapplique le correctif sur le `utils.nsh` régénéré, relance `makensis`,
+recopie l'installeur et le vérifie — installation silencieuse dans `%TEMP%`,
+empreinte de l'exécutable installé comparée à `target/release/fonds-app.exe`,
+raccourci du menu Démarrer, puis désinstallation et contrôle des restes. La
+procédure manuelle ci-dessous reste la référence quand le script s'arrête.
 
 ```
 npm i --no-save --prefix target/tauri-cli/wrapper @tauri-apps/cli@2
