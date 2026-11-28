@@ -198,8 +198,13 @@ empreinte de l'exécutable installé comparée à celle de
 `target/release/fonds-app.exe`, raccourci du menu Démarrer, puis
 désinstallation et contrôle des restes. La clé de désinstallation et le
 raccourci d'une installation réelle sont mis de côté puis restaurés, l'essai
-portant le même nom de produit. La procédure manuelle ci-dessous reste la
-référence quand le script s'arrête.
+portant le même nom de produit. La remise en place vit dans un `finally` : elle
+a donc lieu même si une étape du contrôle échoue en cours de route, l'erreur
+étant remontée après restauration avec le chemin de la sauvegarde. Celle-ci
+n'est effacée qu'en cas de succès complet ; sur échec, `cle.reg` et
+`raccourci.lnk` restent dans `%TEMP%onds-installeur-sauvegarde`, et le script
+Node les réimporte lui-même si le `finally` n'a pas pu s'exécuter. La procédure
+manuelle ci-dessous reste la référence quand le script s'arrête.
 
 ```
 npm i --no-save --prefix target/tauri-cli/wrapper @tauri-apps/cli@2
@@ -350,8 +355,10 @@ sont détaillés au §13.
 ## 11. Dépôt
 
 - `origin` : https://github.com/yyracine/FondEntraide_Rust.git, branche `main`.
-- Derniers commits : `d1626ec` script d'installeur NSIS versionné (correctif
-  `utils.nsh` et contrôle automatiques), `573819e` colonne Adhésion unifiée
+- Derniers commits : `33df213` clé et raccourci d'une installation réelle
+  sauvegardés puis restaurés pendant le contrôle, `d1626ec` script
+  d'installeur NSIS versionné (correctif `utils.nsh` et contrôle automatiques),
+  `573819e` colonne Adhésion unifiée
   et trois cas de fumée (soldée, non versée, sans adhésion), `d5938fb`
   colonne Adhésion au tableau, aux exports CSV et à la liste imprimée,
   `e7e4817` test d'alignement du script local sur la CI, `90a06de` sixième
@@ -363,8 +370,9 @@ sont détaillés au §13.
   ignorés, `c05877d` exercice orphelin conservé, `0eb4046` script de
   vérification.
 - CI : runs `46149701453` sur `90a06de`, `46151066307` sur `e7e4817`,
-  `46157254923` sur `d5938fb`, `46161985548` sur `573819e` et
-  `46174345391` (run 17) sur `d1626ec`, verts sous `windows-latest`, avec
+  `46157254923` sur `d5938fb`, `46161985548` sur `573819e`,
+  `46174345391` (run 17) sur `d1626ec` et `46175998606` (run 18) sur
+  `33df213`, verts sous `windows-latest`, avec
   leurs six étapes de contrôle vertes — formatage,
   clippy, « Base de test conforme » avant les tests du cœur, tests de la
   coquille, fumée de l'interface.

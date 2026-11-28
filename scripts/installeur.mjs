@@ -56,6 +56,8 @@ const installeur = path.join(
 );
 const dossierEssai = path.join(os.tmpdir(), "fonds-installeur-test");
 const dossierSauvegarde = path.join(os.tmpdir(), "fonds-installeur-sauvegarde");
+const sauvegardeCle = path.join(dossierSauvegarde, "cle.reg");
+const sauvegardeRaccourci = path.join(dossierSauvegarde, "raccourci.lnk");
 
 const dire = (message) => console.log(message);
 const echouer = (message) => {
@@ -261,6 +263,43 @@ const empreinte = (fichier) =>
 
 const ps = (texte) => `'${texte.replace(/'/g, "''")}'`;
 
+// Remet en place la clé de désinstallation et le raccourci d'une installation
+// réelle à partir des fichiers mis de côté. Sans effet quand rien n'a été
+// sauvegardé ; idempotent, donc rejouable sans risque.
+function restaurerInstallationReelle() {
+  const cle = fs.existsSync(sauvegardeCle);
+  const lien = fs.existsSync(sauvegardeRaccourci);
+  if (!cle && !lien) return false;
+
+  const lignes = ["$ErrorActionPreference = 'Continue'"];
+  if (cle) lignes.push(`& reg.exe import ${ps(sauvegardeCle)} | Out-Null`);
+  if (lien) {
+    const cible = path.join(
+      process.env.APPDATA ?? "",
+      "Microsoft\\Windows\\Start Menu\\Programs",
+      `${produit}.lnk`,
+    );
+    lignes.push(
+      `Copy-Item -LiteralPath ${ps(sauvegardeRaccourci)} -Destination ${ps(cible)} -Force`,
+    );
+  }
+
+  const fichier = path.join(os.tmpdir(), "fonds-installeur-restauration.ps1");
+  fs.writeFileSync(fichier, lignes.join("\r\n") + "\r\n");
+  try {
+    executer("powershell.exe", [
+      "-NoProfile",
+      "-ExecutionPolicy",
+      "Bypass",
+      "-File",
+      fichier,
+    ]);
+  } finally {
+    fs.rmSync(fichier, { force: true });
+  }
+  return true;
+}
+
 function verifier() {
   dire("== contrôle : installation silencieuse, empreinte, désinstallation ==");
   fs.rmSync(dossierEssai, { recursive: true, force: true });
@@ -272,13 +311,13 @@ function verifier() {
   // NSIS nomme la clé d'après le produit, pas d'après l'identifiant Tauri.
   const registre = `HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${produit}`;
   const cle = `HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${produit}`;
-  const exportCle = path.join(dossierSauvegarde, "cle.reg");
-  const copieRaccourci = path.join(dossierSauvegarde, "raccourci.lnk");
 
   // L'installation d'essai porte le même nom de produit : elle écrase la clé de
   // désinstallation et le raccourci d'une éventuelle installation réelle, puis
-  // sa propre désinstallation les efface. On les met de côté, puis on les
-  // remet en place une fois le contrôle terminé.
+  // sa propre désinstallation les efface. On les met de côté, et la
+  // restauration vit dans un `finally` : elle a lieu même si une étape du
+  // contrôle échoue en cours de route. Une erreur est rapportée par la mesure
+  // `erreur`, après restauration, plutôt que par un arrêt immédiat.
   fs.writeFileSync(
     script,
     [
@@ -288,8 +327,8 @@ function verifier() {
       `$raccourci = Join-Path $env:APPDATA ${ps(raccourci)}`,
       `$cle = ${ps(cle)}`,
       `$registre = ${ps(registre)}`,
-      `$export = ${ps(exportCle)}`,
-      `$copie = ${ps(copieRaccourci)}`,
+      `$export = ${ps(sauvegardeCle)}`,
+      `$copie = ${ps(sauvegardeRaccourci)}`,
       "$shell = New-Object -ComObject WScript.Shell",
       "$cleAvant = Test-Path -LiteralPath $cle",
       "$raccourciAvant = Test-Path -LiteralPath $raccourci",
@@ -301,25 +340,32 @@ function verifier() {
       "}",
       '"cle-avant=" + $cleAvant',
       '"raccourci-avant=" + $raccourciAvant',
-      "$p = Start-Process -FilePath $installeur -ArgumentList @('/S', ('/D=' + $dossier)) -Wait -PassThru",
+      "$erreur = ''",
+      "try {",
+      "  $p = Start-Process -FilePath $installeur -ArgumentList @('/S', ('/D=' + $dossier)) -Wait -PassThru",
       '"installation=" + $p.ExitCode',
-      "$chemin = Join-Path $dossier 'fonds-app.exe'",
+      "  $chemin = Join-Path $dossier 'fonds-app.exe'",
       '"exe-installe=" + (Test-Path -LiteralPath $chemin)',
       '"raccourci-cree=" + (Test-Path -LiteralPath $raccourci)',
       '"empreinte=" + (Get-FileHash -LiteralPath $chemin -Algorithm SHA256).Hash.ToLower()',
-      "Start-Process -FilePath (Join-Path $dossier 'uninstall.exe') -ArgumentList '/S' -Wait | Out-Null",
-      "Start-Sleep -Seconds 10",
+      "  Start-Process -FilePath (Join-Path $dossier 'uninstall.exe') -ArgumentList '/S' -Wait | Out-Null",
+      "  Start-Sleep -Seconds 10",
       '"dossier-apres=" + (Test-Path -LiteralPath $dossier)',
       '"raccourci-apres=" + (Test-Path -LiteralPath $raccourci)',
       '"cle-apres=" + (Test-Path -LiteralPath $cle)',
-      "if ($cleAvant) { & reg.exe import $export | Out-Null }",
-      "if ($raccourciAvant) { Copy-Item -LiteralPath $copie -Destination $raccourci -Force }",
-      "$cibleApres = ''",
-      "if (Test-Path -LiteralPath $raccourci) { $cibleApres = $shell.CreateShortcut($raccourci).TargetPath }",
+      "} catch {",
+      "  $erreur = $_.Exception.Message -replace '[\\r\\n]+', ' '",
+      '"erreur=" + $erreur',
+      "} finally {",
+      "  if ($cleAvant) { & reg.exe import $export | Out-Null }",
+      "  if ($raccourciAvant) { Copy-Item -LiteralPath $copie -Destination $raccourci -Force }",
+      "  $cibleApres = ''",
+      "  if (Test-Path -LiteralPath $raccourci) { $cibleApres = $shell.CreateShortcut($raccourci).TargetPath }",
       '"cle-restauree=" + (Test-Path -LiteralPath $cle)',
       '"raccourci-restaure=" + (Test-Path -LiteralPath $raccourci)',
       '"raccourci-cible-avant=" + $cibleAvant',
       '"raccourci-cible-apres=" + $cibleApres',
+      "}",
     ].join("\r\n") + "\r\n",
   );
 
@@ -344,6 +390,17 @@ function verifier() {
   for (const ligne of sortie.split(/\r?\n/)) {
     const m = ligne.match(/^([a-z-]+)=(.*)$/);
     if (m) mesures[m[1]] = m[2].trim();
+  }
+
+  // Le script PowerShell restaure dans son `finally`. S'il ne l'a pas atteint
+  // (arrêt brutal), la sauvegarde est encore là : on remet tout depuis elle.
+  if (mesures["cle-restauree"] === undefined) {
+    restaurerInstallationReelle();
+  }
+  if (mesures.erreur !== undefined) {
+    echouer(
+      `contrôle en échec — ${mesures.erreur} ; sauvegarde conservée dans ${dossierSauvegarde}`,
+    );
   }
 
   const attendus = [
@@ -412,6 +469,14 @@ try {
     `installeur : OK — ${path.relative(racine, installeur)} (${octets} octets, ${empreinte(installeur).slice(0, 12)}…)`,
   );
 } catch (erreur) {
-  console.error(`installeur : ÉCHEC — ${erreur.message}`);
+  // Dernier filet : si le contrôle s'est arrêté avant sa restauration, la
+  // sauvegarde est encore sur disque et on remet la clé et le raccourci ici.
+  const restauree = restaurerInstallationReelle();
+  console.error(
+    `installeur : ÉCHEC — ${erreur.message}` +
+      (restauree
+        ? `\nClé et raccourci de l'installation réelle restaurés depuis ${dossierSauvegarde}.`
+        : ""),
+  );
   process.exitCode = 1;
 }
