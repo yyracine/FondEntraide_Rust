@@ -35,6 +35,13 @@ cohérent, journal WAL compris.
 Régénérer la copie est une décision, pas une étape de compilation : le faire
 quand l'historique a changé au point que les tests ne le décrivent plus, puis
 versionner le fichier produit.
+
+Le script sert aussi de garde : `python scripts/base_test.py --verifier` relit
+`core/tests/base_test.db` en lecture seule et échoue si ses chiffres ont bougé
+(7 clans, 391 familles, 599 membres, 227 versements, 1 807 000 F affectés) ou
+si `user_version` n'est plus 3. La CI l'appelle avant les tests du cœur :
+sans cette garde, une base tronquée ou remplacée en silence rendrait les 47
+tests d'intégration trompeurs sans les faire échouer.
 """
 
 import random
@@ -57,6 +64,20 @@ GRAINE = 20261128
 # Amplitude des décalages de dates, en jours. Assez pour qu'aucune date exacte
 # ne survive, assez peu pour que l'historique reste vraisemblable.
 DECALAGE_JOURS = 25
+
+# Les chiffres que la base de test doit porter, et la version du schéma : les
+# suites d'intégration y sont adossées, une base plus courte les rendrait
+# vertes sans rien prouver.
+ATTENDU = {
+    "user_version": 3,
+    "clans": 7,
+    "familles": 391,
+    "membres": 599,
+    "paiements": 227,
+}
+
+# Total des affectations : ce que le Fonds a réellement encaissé.
+TOTAL_ATTENDU = 1_807_000
 
 # Ce qui doit rester identique d'une base à l'autre : la forme de l'historique.
 # Les colonnes brouillées en sont absentes et sont vérifiées à part, dans
@@ -327,7 +348,59 @@ def controler(source: sqlite3.Connection, copie: sqlite3.Connection) -> list:
     return ecarts
 
 
+def verifier(chemin: Path) -> list:
+    """Les chiffres que la base de test doit porter, relus sans rien y écrire."""
+    ecarts = []
+    con = sqlite3.connect(f"{chemin.resolve().as_uri()}?mode=ro", uri=True)
+    try:
+        version = con.execute("PRAGMA user_version").fetchone()[0]
+        if version != ATTENDU["user_version"]:
+            ecarts.append(
+                f"user_version {version} au lieu de {ATTENDU['user_version']}"
+            )
+        for table, nombre in ATTENDU.items():
+            if table == "user_version":
+                continue
+            reel = con.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+            if reel != nombre:
+                ecarts.append(f"{table} : {reel} ligne(s) au lieu de {nombre}")
+
+        total = con.execute("SELECT SUM(montant) FROM affectations").fetchone()[0]
+        if total != TOTAL_ATTENDU:
+            ecarts.append(f"total affecté {total} F au lieu de {TOTAL_ATTENDU} F")
+
+        integrite = con.execute("PRAGMA integrity_check").fetchone()[0]
+        if integrite != "ok":
+            ecarts.append(f"intégrité : {integrite}")
+        orphelines = con.execute("PRAGMA foreign_key_check").fetchall()
+        if orphelines:
+            ecarts.append(f"{len(orphelines)} clé(s) étrangère(s) orpheline(s)")
+    finally:
+        con.close()
+    return ecarts
+
+
 def main(argv: list) -> int:
+    if len(argv) > 1 and argv[1] in ("--verifier", "-v"):
+        chemin = Path(argv[2]) if len(argv) > 2 else SORTIE
+        if not chemin.is_file():
+            print(f"{chemin} introuvable.", file=sys.stderr)
+            return 1
+        ecarts = verifier(chemin)
+        if ecarts:
+            print(
+                f"{chemin} ne porte plus les chiffres attendus :", file=sys.stderr
+            )
+            for ecart in ecarts:
+                print(f"  - {ecart}", file=sys.stderr)
+            return 1
+        print(
+            f"Base de test conforme : {chemin} "
+            f"(schéma v{ATTENDU['user_version']}, 7 clans, 391 familles, "
+            f"599 membres, 227 versements, {TOTAL_ATTENDU} F affectés)"
+        )
+        return 0
+
     source = Path(argv[1]) if len(argv) > 1 else SOURCE
     sortie = Path(argv[2]) if len(argv) > 2 else SORTIE
 

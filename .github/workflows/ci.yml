@@ -1,9 +1,10 @@
 name: Vérifications
 
 # Les contrôles de `scripts/verifier.sh` qui ne dépendent d'aucune donnée
-# privée : formatage, clippy, tests du cœur, tests de la coquille, test de
-# fumée de l'interface. Le passage par `target-clippy/` du script local n'a pas
-# lieu d'être ici : aucune application ouverte ne verrouille `target/`.
+# privée : formatage, clippy, conformité de la base de test, tests du cœur,
+# tests de la coquille, test de fumée de l'interface. Le passage par
+# `target-clippy/` du script local n'a pas lieu d'être ici : aucune application
+# ouverte ne verrouille `target/`.
 #
 # Windows et non Linux : l'application est livrée en Windows, la coquille
 # s'y compile sans bibliothèque système supplémentaire (WebKitGTK, GTK), et
@@ -52,6 +53,14 @@ jobs:
 
       - name: Clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
+
+      # Garde : les 47 tests d'intégration s'adossent aux chiffres de
+      # `core/tests/base_test.db` sans les vérifier eux-mêmes — une base
+      # tronquée ou remplacée en silence les rendrait verts sans rien prouver.
+      # `--verifier` la relit en lecture seule et échoue si un compte, le total
+      # affecté ou `user_version` a bougé.
+      - name: Base de test conforme
+        run: python scripts/base_test.py --verifier
 
       # `base_test.db` a la forme exacte de l'historique du Fonds — mêmes
       # identifiants, mêmes liens de parenté, mêmes dates et statuts, mêmes
