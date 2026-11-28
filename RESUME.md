@@ -355,8 +355,10 @@ sont détaillés au §13.
 ## 11. Dépôt
 
 - `origin` : https://github.com/yyracine/FondEntraide_Rust.git, branche `main`.
-- Derniers commits : `33df213` clé et raccourci d'une installation réelle
-  sauvegardés puis restaurés pendant le contrôle, `d1626ec` script
+- Derniers commits : `4ffdeb8` restauration de la clé et du raccourci
+  garantie même quand le contrôle échoue (sauvegarde conservée), `33df213` clé
+  et raccourci d'une installation réelle sauvegardés puis restaurés pendant le
+  contrôle, `d1626ec` script
   d'installeur NSIS versionné (correctif `utils.nsh` et contrôle automatiques),
   `573819e` colonne Adhésion unifiée
   et trois cas de fumée (soldée, non versée, sans adhésion), `d5938fb`
@@ -371,8 +373,8 @@ sont détaillés au §13.
   vérification.
 - CI : runs `46149701453` sur `90a06de`, `46151066307` sur `e7e4817`,
   `46157254923` sur `d5938fb`, `46161985548` sur `573819e`,
-  `46174345391` (run 17) sur `d1626ec` et `46175998606` (run 18) sur
-  `33df213`, verts sous `windows-latest`, avec
+  `46174345391` (run 17) sur `d1626ec`, `46175998606` (run 18) sur `33df213`
+  et `46179693362` (run 19) sur `4ffdeb8`, verts sous `windows-latest`, avec
   leurs six étapes de contrôle vertes — formatage,
   clippy, « Base de test conforme » avant les tests du cœur, tests de la
   coquille, fumée de l'interface.
