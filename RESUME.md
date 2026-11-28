@@ -60,7 +60,7 @@ de 54 feuilles.
 | `scripts/logo.mjs` | Génère `ui/logo.svg` et les icônes `src-tauri/icons/` |
 | `scripts/aide-memoire.sh` | Imprime `aide-memoire.pdf` depuis `aide-memoire.html` et contrôle la page |
 | `scripts/base_test.py` | Fabrique et contrôle la base de test anonymisée des suites |
-| `scripts/verifier.sh` | Enchaîne fmt, clippy, tests et fumée UI (`./scripts/verifier.sh`) |
+| `scripts/verifier.sh` | Enchaîne fmt, clippy, base de test, tests et fumée UI (`./scripts/verifier.sh`) |
 | `tests/ui/fumee.mjs` | Test de fumée de l'interface avec un faux DOM |
 | `GUIDE_UTILISATEUR.md` | Mode d'emploi du caissier (source du guide intégré) |
 | `docs/historique/` | Documents de la version Python et de la migration |
@@ -140,7 +140,7 @@ d'intégration verts sans rien prouver.
 ./scripts/verifier.sh
 ```
 
-Le script exécute les cinq étapes ci-dessous, dit laquelle échoue et renvoie
+Le script exécute les six étapes ci-dessous, dit laquelle échoue et renvoie
 un code non nul dès qu'une seule a échoué — sans s'arrêter à la première, pour
 donner l'ensemble d'un coup. Il ajoute `cargo build -p fonds-app` si l'on veut
 l'exécutable, et ferme l'application avant de reconstruire l'installeur.
@@ -148,6 +148,9 @@ l'exécutable, et ferme l'application avant de reconstruire l'installeur.
 ```
 cargo +stable-x86_64-pc-windows-msvc fmt --all --check
 cargo +stable-x86_64-pc-windows-gnu clippy --workspace --all-targets -- -D warnings
+python scripts/base_test.py --verifier                   # schéma v3, 7 clans,
+                                                         # 391 familles, 599 membres,
+                                                         # 227 versements, 1 807 000 F
 cargo +stable-x86_64-pc-windows-gnu test -p fonds-core   # 56 tests : 8 unitaires,
                                                          # 34 acceptation, 1 démo,
                                                          # 8 hiérarchie, 5 purge
@@ -157,25 +160,19 @@ cargo +stable-x86_64-pc-windows-gnu test -p fonds-app    # 5 tests : les deux
 node tests/ui/fumee.mjs                                  # 112 appels Tauri simulés
 ```
 
-Une sixième vérification, que `scripts/verifier.sh` ne lance pas — elle ne
-compile rien et prend moins d'une seconde —, contrôle la base de test :
-
-```
-python scripts/base_test.py --verifier   # schéma v3, 7 clans, 391 familles,
-                                         # 599 membres, 227 versements,
-                                         # 1 807 000 F affectés
-```
+La sixième étape ne compile rien et prend moins d'une seconde : c'est la seule
+qui demande Python 3 (`python` sur le `PATH`).
 
 Ces contrôles tournent aussi sur GitHub Actions (`.github/workflows/ci.yml`), à
-chaque poussée sur `main` et à chaque demande de fusion, avec cette sixième
-étape en plus : « Base de test conforme » rejoue `python scripts/base_test.py
---verifier` juste avant les tests du cœur. La CI n'a pas la base réelle :
-`cargo test -p fonds-core` y travaille sur `core/tests/base_test.db`, la copie
-anonymisée versionnée, si bien qu'elle exécute les 56 tests du cœur au lieu d'en
-sauter 47. Comme les journaux du runner ne se lisent pas sans jeton, deux gardes
-rendent le succès parlant : l'étape du cœur compte les tests réellement
-exécutés et échoue si leur total n'est pas 56, et l'étape de conformité échoue
-dès qu'un chiffre de la base a bougé.
+chaque poussée sur `main` et à chaque demande de fusion, dans le même ordre :
+« Base de test conforme » y rejoue `--verifier` avant les tests du cœur. La CI
+n'a pas la base réelle : `cargo test -p fonds-core` y travaille sur
+`core/tests/base_test.db`, la copie anonymisée versionnée, si bien qu'elle
+exécute les 56 tests du cœur au lieu d'en sauter 47. Comme les journaux du
+runner ne se lisent pas sans jeton, deux gardes rendent le succès parlant :
+l'étape du cœur compte les tests réellement exécutés et échoue si son total
+n'est pas 56, et l'étape de conformité échoue dès qu'un chiffre de la base a
+bougé.
 
 Si l'application est ouverte pendant la vérification, `fonds-app.exe` verrouille
 `target-gnu/debug/build/fonds-app/…/libresource.a` : le script de compilation
@@ -296,7 +293,8 @@ tests de la coquille, fumée de l'interface) et `cargo test -p fonds-core` y
 exécute bien les 56 tests du cœur — 8 unitaires, 34 acceptation,
 1 démonstration, 8 hiérarchie, 5 purge — sur la base anonymisée, sans
 `cotisations_v2.db`. Vérifications locales vertes au même moment :
-`./scripts/verifier.sh` (5 étapes) et `cargo test -p fonds-core` (56 tests).
+`./scripts/verifier.sh` (5 étapes alors, 6 depuis) et `cargo test -p fonds-core`
+(56 tests).
 
 Restent des décisions optionnelles :
 

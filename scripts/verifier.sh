@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
-# Enchaîne les vérifications du dépôt : formatage, clippy, tests du cœur, tests
-# de la coquille, test de fumée de l'interface.
+# Enchaîne les vérifications du dépôt : formatage, clippy, conformité de la base
+# de test, tests du cœur, tests de la coquille, test de fumée de l'interface.
 #
 #     ./scripts/verifier.sh
 #
@@ -101,6 +101,8 @@ etape fmt \
   "$CARGO" "+$TOOLCHAIN_FMT" fmt --all --check
 etape_cargo clippy \
   "$CARGO" "+$TOOLCHAIN_GNU" clippy --workspace --all-targets -- -D warnings
+etape base-test \
+  python scripts/base_test.py --verifier
 etape_cargo tests-coeur \
   "$CARGO" "+$TOOLCHAIN_GNU" test -p fonds-core
 etape_cargo tests-coquille \
