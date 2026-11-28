@@ -724,4 +724,83 @@ mod tests {
             );
         }
     }
+
+    /// Le script local et la CI lancent les mêmes vérifications, dans le même
+    /// ordre : élargir clippy ou remplacer une suite d'un seul côté ne se
+    /// voyait nulle part. Seules les toolchains choisies pour ce poste et
+    /// `CARGO_TARGET_DIR` diffèrent, et sont ignorés ici.
+    #[test]
+    fn les_commandes_du_script_et_de_la_ci_coincident() {
+        let racine = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .expect("la coquille est dans `src-tauri/`");
+        let lire = |chemin: &str| {
+            std::fs::read_to_string(racine.join(chemin))
+                .unwrap_or_else(|e| panic!("{chemin} illisible : {e}"))
+        };
+
+        let script = commandes(&lire("scripts/verifier.sh"));
+        let ci = commandes(&lire(".github/workflows/ci.yml"));
+        assert_eq!(
+            script, ci,
+            "les commandes de scripts/verifier.sh et de .github/workflows/ci.yml \
+             ont divergé"
+        );
+        assert_eq!(script.len(), 6, "six vérifications attendues : {script:?}");
+    }
+
+    /// Les commandes de vérification d'un fichier, dans l'ordre : celles de
+    /// `scripts/verifier.sh`, écrites derrière `etape`/`etape_cargo`, et celles
+    /// de `ci.yml`, derrière `run:` ou dans son bloc pwsh.
+    fn commandes(texte: &str) -> Vec<String> {
+        let mut lignes = Vec::new();
+        let mut courante = String::new();
+        for ligne in texte.split('\n') {
+            let ligne = ligne.trim_end_matches('\r');
+            match ligne.strip_suffix('\\') {
+                Some(debut) => courante.push_str(debut),
+                None => {
+                    courante.push_str(ligne);
+                    lignes.push(std::mem::take(&mut courante));
+                }
+            }
+        }
+        lignes.iter().filter_map(|ligne| commande(ligne)).collect()
+    }
+
+    /// Une ligne ramenée à la commande qu'elle lance, s'il s'en agit d'une.
+    fn commande(ligne: &str) -> Option<String> {
+        let mut ligne = ligne.trim();
+        if ligne.starts_with('#') {
+            return None;
+        }
+        // `etape fmt \` puis la commande : le nom de l'étape n'en fait pas
+        // partie. Les clés YAML (`run:`, `- name:`) se retirent de même.
+        for prefixe in ["etape_cargo ", "etape "] {
+            if let Some(reste) = ligne.strip_prefix(prefixe) {
+                ligne = reste.split_once(' ').map_or("", |(_, suite)| suite).trim();
+            }
+        }
+        ligne = ligne.strip_prefix("- ").unwrap_or(ligne);
+        if let Some(reste) = ligne.strip_prefix("run:") {
+            ligne = reste.trim();
+        }
+
+        let mots: Vec<&str> = ligne
+            .split_whitespace()
+            .map(|mot| if mot == "\"$CARGO\"" { "cargo" } else { mot })
+            .filter(|mot| !mot.contains("$TOOLCHAIN_"))
+            .collect();
+        let (premier, _) = mots.split_first()?;
+        if !matches!(*premier, "cargo" | "node" | "python") {
+            return None;
+        }
+        // Le reste d'une ligne shell (redirections, tubes) n'est pas la
+        // commande : `cargo test -p fonds-core 2>&1 | Out-File …`.
+        let commande: Vec<&str> = mots
+            .into_iter()
+            .take_while(|mot| !mot.contains(['|', '>', '<']))
+            .collect();
+        Some(commande.join(" "))
+    }
 }

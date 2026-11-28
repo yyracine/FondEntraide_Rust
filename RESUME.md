@@ -154,9 +154,11 @@ python scripts/base_test.py --verifier                   # schéma v3, 7 clans,
 cargo +stable-x86_64-pc-windows-gnu test -p fonds-core   # 56 tests : 8 unitaires,
                                                          # 34 acceptation, 1 démo,
                                                          # 8 hiérarchie, 5 purge
-cargo +stable-x86_64-pc-windows-gnu test -p fonds-app    # 5 tests : les deux
-                                                         # documents embarqués, le
-                                                         # chemin de la base
+cargo +stable-x86_64-pc-windows-gnu test -p fonds-app    # 6 tests : les deux
+                                                         # documents embarqués, les
+                                                         # chemins de la base,
+                                                         # l'alignement du script
+                                                         # sur la CI
 node tests/ui/fumee.mjs                                  # 112 appels Tauri simulés
 ```
 
