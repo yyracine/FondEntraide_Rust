@@ -235,18 +235,33 @@ function celluleBadge(texte) {
 }
 
 /**
- * Frais d'adhésion de l'exercice : le reste à régler, « réglé » quand
- * l'inscription est soldée, « — » quand l'exercice n'en porte pas. Le montant
- * des frais est rappelé dans l'infobulle, comme sur la fiche.
+ * Part des frais d'adhésion déjà versée (`droit - reste` ; la vue SQL borne
+ * `reste`, donc jamais négatif), ou `null` quand l'exercice n'en porte pas.
+ * C'est le seul sens de la colonne Adhésion, partout : `0` tant que rien n'est
+ * versé, la somme entière une fois les frais soldés. Le reste dû est déjà
+ * compté dans la colonne Reste.
+ */
+function adhesionVersee(membre) {
+  const droit = membre.droit_adhesion ?? 0;
+  if (droit <= 0) return null;
+  return droit - (membre.reste_adhesion ?? 0);
+}
+
+/**
+ * Cellule de la colonne Adhésion : la part versée, « — » quand l'exercice n'en
+ * porte pas. L'infobulle rappelle le montant des frais et ce qu'il en reste,
+ * comme la fiche : c'est elle qui dit « réglé », le mot n'a plus sa place dans
+ * une cellule numérique.
  */
 function celluleAdhesion(membre, classe = "numerique doux") {
+  const paye = adhesionVersee(membre);
+  if (paye === null) return cellule(null, classe);
   const droit = membre.droit_adhesion ?? 0;
   const reste = membre.reste_adhesion ?? 0;
-  if (droit <= 0) return cellule(null, classe);
-  const td = cellule(reste > 0 ? fcf(reste) : "réglé", classe);
+  const td = cellule(fcf(paye), classe);
   td.title =
     reste > 0
-      ? `Frais d'adhésion ${fcf(droit)} · reste ${fcf(reste)}`
+      ? `Frais d'adhésion ${fcf(droit)} · versé ${fcf(paye)} · reste ${fcf(reste)}`
       : `Frais d'adhésion réglé : ${fcf(droit)}`;
   return td;
 }
@@ -2122,6 +2137,9 @@ let membresAffiches = [];
 /** Montant nu : un « 1 807 000 » serait du texte pour Excel. */
 const montantCsv = (valeur) => String(valeur ?? 0);
 
+/** Cellule CSV : le nombre nu, ou vide comme le « — » du tableau. */
+const adhesionCsv = (membre) => String(adhesionVersee(membre) ?? "");
+
 /** « 2026 », ou « (tous exercices) » quand le tableau additionne les années. */
 function suffixeExercice() {
   return etat.exercice ? ` ${nomExercice(etat.exercice)}` : " (tous exercices)";
@@ -2162,7 +2180,7 @@ function exporterMembres() {
     montantCsv(m.paye),
     montantCsv(m.reste),
     montantCsv(m.arrieres),
-    montantCsv(m.reste_adhesion),
+    adhesionCsv(m),
     m.chemin ?? m.parent ?? "",
   ]);
   return exporterCsv("membres", colonnes, lignes);
@@ -2193,7 +2211,7 @@ async function exporterTousLesMembres() {
     montantCsv(m.paye),
     montantCsv(m.reste),
     montantCsv(m.arrieres),
-    montantCsv(m.reste_adhesion),
+    adhesionCsv(m),
     m.parent ?? "",
   ]);
   return exporterCsv("membres-tous", colonnes, lignes);

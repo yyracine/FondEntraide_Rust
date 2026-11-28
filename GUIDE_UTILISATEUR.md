@@ -55,9 +55,10 @@ De haut en bas :
    le nombre de membres affichés et les totaux.
 
 **Reste** = ce qui reste dû sur l'exercice choisi. **Arriérés** = la part de ce
-reste dont l'échéance est déjà passée. **Adhésion** = les frais d'adhésion de
-l'exercice : le reste à régler, « réglé » s'ils sont soldés, « — » quand
-l'exercice n'en porte pas.
+reste dont l'échéance est déjà passée. **Adhésion** = la part des frais
+d'adhésion **déjà versée** : `0` tant que rien n'est versé, la somme entière
+une fois les frais soldés, « — » quand l'exercice n'en porte pas. L'infobulle
+rappelle le montant des frais et ce qu'il en reste.
 
 ---
 
@@ -167,8 +168,10 @@ colonnes de gauche. Le bouton « Voir tous » reste visible en permanence.
 **Exports CSV** (ouvrables dans Excel) : **Plus ▾ → « Exporter la liste
 affichée »** ou **« Tout exporter »**. Le bandeau de confirmation donne le
 chemin du fichier, dans le dossier `exports/`. Les montants y sont des nombres
-nus, séparés par des points-virgules. Les deux exports portent la colonne
-**Adhésion** : le reste à régler, `0` quand les frais sont soldés.
+nus, séparés par des points-virgules. Les deux exports portent la même
+colonne **Adhésion** que le tableau : la part des frais d'adhésion déjà versée
+(`0` tant que rien n'est versé, la somme entière une fois soldés, cellule vide
+quand l'exercice n'en porte pas). Le total dû, lui, est déjà dans **Reste**.
 
 ---
 

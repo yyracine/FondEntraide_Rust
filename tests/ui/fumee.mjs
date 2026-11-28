@@ -322,6 +322,36 @@ const reponses = {
       reste_adhesion: 0,
       chemin: "YAOCRE › YAOCRE APPIA › Akesse Comoé",
     },
+    {
+      id: 181,
+      nom: "Historique",
+      prenom: "Ancien",
+      statut: "actif",
+      ordre_fratrie: null,
+      parent: null,
+      du: 0,
+      paye: 0,
+      reste: 0,
+      arrieres: 0,
+      droit_adhesion: 0,
+      reste_adhesion: 0,
+      chemin: "YAOCRE › YAOCRE APPIA › Ancien Historique",
+    },
+    {
+      id: 182,
+      nom: "Ayi",
+      prenom: "Kofi",
+      statut: "actif",
+      ordre_fratrie: null,
+      parent: null,
+      du: 2_000,
+      paye: 0,
+      reste: 2_000,
+      arrieres: 2_000,
+      droit_adhesion: 2_000,
+      reste_adhesion: 2_000,
+      chemin: "YAOCRE › YAOCRE APPIA › Ayi Kofi",
+    },
   ],
   mode_demo: false,
   lancer_demo: null,
@@ -425,7 +455,7 @@ assert.equal(ligne.children[1].textContent, "Comoé");
 assert.equal(ligne.children[3].textContent, fcf(3_000), "payé");
 assert.equal(ligne.children[4].textContent, fcf(9_000), "reste");
 assert.equal(ligne.children[5].textContent, fcf(8_000), "arriérés");
-assert.equal(ligne.children[6].textContent, fcf(1_000), "reste des frais d'adhésion");
+assert.equal(ligne.children[6].textContent, fcf(1_000), "part versée des frais d'adhésion");
 assert.match(ligne.children[6].title, /Frais d'adhésion/);
 assert.match($("compte-membres").textContent, /Exercice 2026/);
 
@@ -454,7 +484,7 @@ assert.deepEqual(Array.from(exporte.args.colonnes), [
 assert.deepEqual(
   Array.from(exporte.args.lignes, (ligne) => Array.from(ligne)),
   [["Akesse", "Comoé", "actif", "3000", "9000", "8000", "1000", ""]],
-  "mêmes valeurs que le tableau, montants nus",
+  "montants nus, adhésion = part versée (1 000 sur 2 000)",
 );
 assert.equal($("bandeau").hidden, false, "le chemin de l'export est affiché");
 assert.match($("bandeau").textContent, /membres_2026-11-10_17-30-00\.csv/);
@@ -490,9 +520,40 @@ assert.deepEqual(Array.from(complet.args.lignes[0]), [
   "3000",
   "9000",
   "8000",
-  "0",
+  "2000",
   "",
-]);
+], "les frais d'adhésion soldés apparaissent dans l'export");
+assert.equal(complet.args.lignes.length, 3, "une ligne par membre");
+assert.deepEqual(
+  Array.from(complet.args.lignes[1]),
+  [
+    "YAOCRE › YAOCRE APPIA › Ancien Historique",
+    "Historique",
+    "Ancien",
+    "actif",
+    "0",
+    "0",
+    "0",
+    "",
+    "",
+  ],
+  "sans adhésion : cellule exportée vide, comme le « — » du tableau",
+);
+assert.deepEqual(
+  Array.from(complet.args.lignes[2]),
+  [
+    "YAOCRE › YAOCRE APPIA › Ayi Kofi",
+    "Ayi",
+    "Kofi",
+    "actif",
+    "0",
+    "2000",
+    "2000",
+    "0",
+    "",
+  ],
+  "adhésion non versée : 0 exporté, le reste dû est dans Reste",
+);
 
 // 2. puce 2024 : l'en-tête et la requête doivent suivre
 $("annees").children[3].click();
@@ -1039,11 +1100,10 @@ assert.deepEqual(entetesImprimes.slice(0, 7), [
   "Arriérés",
   "Adhésion",
 ]);
-assert.ok(
-  [fcf(1_000), "réglé", "—"].includes(
-    tableImprimee.children[1].children[0].children[6].textContent,
-  ),
-  "la colonne adhésion est imprimée",
+assert.equal(
+  tableImprimee.children[1].children[0].children[6].textContent,
+  fcf(1_000),
+  "la part versée de l'adhésion est imprimée",
 );
 
 const jour = new Date();
@@ -1064,11 +1124,21 @@ assert.equal($("titre-membres").textContent, "Tous les membres");
 assert.equal($("th-parent").textContent, "Chemin");
 assert.equal($("fil").textContent, "Toute la base");
 assert.equal($("voir-tous").hidden, false, "« Voir tous » reste visible");
-assert.equal($("corps-membres").children.length, 1);
+assert.equal($("corps-membres").children.length, 3);
 assert.equal(
   $("corps-membres").children[0].children[6].textContent,
-  "réglé",
-  "l'adhésion soldée se lit « réglé »",
+  fcf(2_000),
+  "l'adhésion soldée montre la somme versée",
+);
+assert.equal(
+  $("corps-membres").children[1].children[6].textContent,
+  "—",
+  "sans adhésion : la cellule affiche « — »",
+);
+assert.equal(
+  $("corps-membres").children[2].children[6].textContent,
+  fcf(0),
+  "adhésion non versée : la cellule affiche 0",
 );
 assert.equal(
   $("corps-membres").children[0].children[7].textContent,
@@ -1081,7 +1151,7 @@ assert.match($("compte-membres").textContent, /Exercice 2026/);
 $("annees").children[0].click();
 await attendre();
 assert.equal(dernierAppel("tous_membres")?.args.exerciceId, null, "puce Tous → null");
-assert.equal($("corps-membres").children.length, 1, "la liste complète reste affichée");
+assert.equal($("corps-membres").children.length, 3, "la liste complète reste affichée");
 
 // la recherche filtre toute la base, pas seulement la famille affichée
 $("recherche").value = "zzz";
