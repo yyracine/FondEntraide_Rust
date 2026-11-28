@@ -160,12 +160,13 @@ bandeau indique ces deux emplacements. Copier la base et le dossier
 `sauvegardes/` suffit à retrouver les données.
 
 Pour un autre poste, `node scripts/archive-livraison.mjs` réunit l'installeur,
-la base réelle et un `LISEZ-MOI.txt` daté de ses empreintes dans
-`target/livraison/Fonds-Entraide-poste-neuf.zip`. Le script refuse de travailler
+la base réelle et un `LISEZ-MOI.txt` daté, avec ses empreintes, dans
+`livraison/Fonds-Entraide-poste-neuf.zip`. Le script refuse de travailler
 si `fonds-app.exe` tourne ou si le journal `-wal` de la base n'est pas vide, et
 vérifie que la copie de la base est identique à l'octet près ; `--base <fichier>`
-impose une autre base. L'archive contient des données nominatives : `target/`
-est ignoré par Git, et `cargo clean` l'efface — la déplacer hors du dépôt.
+impose une autre base. L'archive contient des données nominatives : `livraison/`
+est ignoré par Git comme `sauvegardes/`, et vit hors de `target/`, que
+`cargo clean` efface.
 
 ### Signature numérique et SmartScreen
 
