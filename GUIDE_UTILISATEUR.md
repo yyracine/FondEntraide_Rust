@@ -51,11 +51,13 @@ De haut en bas :
 4. **Puces d'exercice** : `Tous · 2026 · 2025 · 2024`. L'exercice en cours est
    sélectionné par défaut.
 5. **Tableau des membres** : Nom, Prénom, Statut, Payé, Reste, Arriérés,
-   Parent, et un bouton **Fiche** par ligne. La ligne du bas rappelle le nombre
-   de membres affichés et les totaux.
+   Adhésion, Parent, et un bouton **Fiche** par ligne. La ligne du bas rappelle
+   le nombre de membres affichés et les totaux.
 
 **Reste** = ce qui reste dû sur l'exercice choisi. **Arriérés** = la part de ce
-reste dont l'échéance est déjà passée.
+reste dont l'échéance est déjà passée. **Adhésion** = les frais d'adhésion de
+l'exercice : le reste à régler, « réglé » s'ils sont soldés, « — » quand
+l'exercice n'en porte pas.
 
 ---
 
@@ -130,8 +132,8 @@ Réimprimer un reçu donne toujours le **même numéro** : c'est le même docume
 
 Pour imprimer une **liste** de membres : choisissez la famille et l'exercice,
 puis **Plus ▾ → Imprimer la liste affichée**. Ce qui est imprimé est exactement
-ce qui est affiché — famille, recherche et exercice compris — avec une ligne de
-totaux en bas.
+ce qui est affiché — famille, recherche et exercice compris, colonne
+**Adhésion** comprise — avec une ligne de totaux en bas.
 
 ---
 
@@ -165,7 +167,8 @@ colonnes de gauche. Le bouton « Voir tous » reste visible en permanence.
 **Exports CSV** (ouvrables dans Excel) : **Plus ▾ → « Exporter la liste
 affichée »** ou **« Tout exporter »**. Le bandeau de confirmation donne le
 chemin du fichier, dans le dossier `exports/`. Les montants y sont des nombres
-nus, séparés par des points-virgules.
+nus, séparés par des points-virgules. Les deux exports portent la colonne
+**Adhésion** : le reste à régler, `0` quand les frais sont soldés.
 
 ---
 

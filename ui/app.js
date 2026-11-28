@@ -46,6 +46,9 @@ const nf = new Intl.NumberFormat("fr-FR");
 const $ = (id) => document.getElementById(id);
 const fcf = (montant) => `${nf.format(montant)} F`;
 const pluriel = (n, mot) => `${nf.format(n)} ${mot}${n > 1 ? "s" : ""}`;
+/** Libellé d'une part de versement : un mois, ou les frais d'adhésion. */
+const libellePart = (part) =>
+  part.adhesion ? `Frais d'adhésion ${part.annee}` : `${MOIS[part.mois - 1]} ${part.annee}`;
 
 let ligneSelectionnee = null;
 let membreCourant = null;
@@ -231,6 +234,23 @@ function celluleBadge(texte) {
   return td;
 }
 
+/**
+ * Frais d'adhésion de l'exercice : le reste à régler, « réglé » quand
+ * l'inscription est soldée, « — » quand l'exercice n'en porte pas. Le montant
+ * des frais est rappelé dans l'infobulle, comme sur la fiche.
+ */
+function celluleAdhesion(membre, classe = "numerique doux") {
+  const droit = membre.droit_adhesion ?? 0;
+  const reste = membre.reste_adhesion ?? 0;
+  if (droit <= 0) return cellule(null, classe);
+  const td = cellule(reste > 0 ? fcf(reste) : "réglé", classe);
+  td.title =
+    reste > 0
+      ? `Frais d'adhésion ${fcf(droit)} · reste ${fcf(reste)}`
+      : `Frais d'adhésion réglé : ${fcf(droit)}`;
+  return td;
+}
+
 /* ------------------------------ compteurs ------------------------------ */
 function compteur(valeur, libelle) {
   const boite = document.createElement("div");
@@ -281,6 +301,7 @@ function majEntetes() {
   $("th-paye").textContent = `Payé${suffixe}`;
   $("th-reste").textContent = `Reste${suffixe}`;
   $("th-arrieres").textContent = `Arriérés${suffixe}`;
+  $("th-adhesion").textContent = `Adhésion${suffixe}`;
 }
 
 async function choisirExercice(exercice) {
@@ -827,7 +848,7 @@ function afficherMembres(membres) {
   if (membres.length === 0) {
     const tr = document.createElement("tr");
     const td = document.createElement("td");
-    td.colSpan = 8;
+    td.colSpan = 9;
     td.className = "vide-table";
     td.textContent =
       etat.vueComplete || etat.famille
@@ -850,6 +871,7 @@ function afficherMembres(membres) {
         fcf(membre.arrieres),
         membre.arrieres > 0 ? "numerique alerte" : "numerique doux",
       ),
+      celluleAdhesion(membre),
       cellule(
         membre.chemin ?? membre.parent,
         membre.chemin || membre.parent ? "" : "doux",
@@ -965,11 +987,7 @@ async function chargerVersements(membreId) {
 
     const mois = document.createElement("p");
     mois.className = "versement-mois";
-    mois.textContent = versement.affectations
-      .map((part) =>
-        part.adhesion ? `Droit d'adhésion ${part.annee}` : `${MOIS[part.mois - 1]} ${part.annee}`,
-      )
-      .join(", ");
+    mois.textContent = versement.affectations.map(libellePart).join(", ");
     bloc.append(mois);
     bloc.append(boutonAnnuler(versement));
 
@@ -1454,8 +1472,8 @@ function majSoldesFiche(membre) {
     ligne.hidden = false;
     ligne.textContent =
       membre.reste_adhesion > 0
-        ? `Droit d'adhésion : ${fcf(membre.droit_adhesion)} · reste ${fcf(membre.reste_adhesion)}`
-        : `Droit d'adhésion réglé : ${fcf(membre.droit_adhesion)}`;
+        ? `Frais d'adhésion : ${fcf(membre.droit_adhesion)} · reste ${fcf(membre.reste_adhesion)}`
+        : `Frais d'adhésion réglé : ${fcf(membre.droit_adhesion)}`;
   } else {
     ligne.hidden = true;
     ligne.textContent = "";
@@ -1536,7 +1554,7 @@ function afficherApercu(plan) {
     for (const part of plan.affectations) {
       const li = document.createElement("li");
       if (part.adhesion) {
-        li.textContent = `Droit d'adhésion ${part.annee} · ${fcf(part.montant)}`;
+        li.textContent = `${libellePart(part)} · ${fcf(part.montant)}`;
         liste.append(li);
         continue;
       }
@@ -1642,7 +1660,7 @@ function remplirImpression(paiement) {
   const liste = document.createElement("ul");
   for (const part of paiement.affectations) {
     const li = document.createElement("li");
-    li.textContent = `${MOIS[part.mois - 1]} ${part.annee} — ${fcf(part.montant)}`;
+    li.textContent = `${libellePart(part)} — ${fcf(part.montant)}`;
     liste.append(li);
   }
 
@@ -1670,7 +1688,7 @@ function afficherRecu(paiement) {
   const liste = document.createElement("ul");
   for (const part of paiement.affectations) {
     const li = document.createElement("li");
-    li.textContent = `${MOIS[part.mois - 1]} ${part.annee} — ${fcf(part.montant)}`;
+    li.textContent = `${libellePart(part)} — ${fcf(part.montant)}`;
     liste.append(li);
   }
   boite.append(liste);
@@ -2134,6 +2152,7 @@ function exporterMembres() {
     `Payé${suffixe}`,
     `Reste${suffixe}`,
     `Arriérés${suffixe}`,
+    `Adhésion${suffixe}`,
     etat.vueComplete ? "Chemin" : "Parent",
   ];
   const lignes = membresAffiches.map((m) => [
@@ -2143,6 +2162,7 @@ function exporterMembres() {
     montantCsv(m.paye),
     montantCsv(m.reste),
     montantCsv(m.arrieres),
+    montantCsv(m.reste_adhesion),
     m.chemin ?? m.parent ?? "",
   ]);
   return exporterCsv("membres", colonnes, lignes);
@@ -2162,6 +2182,7 @@ async function exporterTousLesMembres() {
     `Payé${suffixe}`,
     `Reste${suffixe}`,
     `Arriérés${suffixe}`,
+    `Adhésion${suffixe}`,
     "Parent",
   ];
   const lignes = membres.map((m) => [
@@ -2172,6 +2193,7 @@ async function exporterTousLesMembres() {
     montantCsv(m.paye),
     montantCsv(m.reste),
     montantCsv(m.arrieres),
+    montantCsv(m.reste_adhesion),
     m.parent ?? "",
   ]);
   return exporterCsv("membres-tous", colonnes, lignes);
@@ -2227,6 +2249,7 @@ function imprimerListeMembres() {
     ["Payé", "droite"],
     ["Reste", "droite"],
     ["Arriérés", "droite"],
+    ["Adhésion", "droite"],
     [etat.vueComplete ? "Chemin" : "Parent", ""],
   ]) {
     const th = document.createElement("th");
@@ -2246,6 +2269,7 @@ function imprimerListeMembres() {
       cellule(fcf(membre.paye), "droite"),
       cellule(fcf(membre.reste), "droite"),
       cellule(fcf(membre.arrieres), "droite"),
+      celluleAdhesion(membre, "droite"),
       cellule(membre.chemin ?? membre.parent),
     );
     corps.append(tr);

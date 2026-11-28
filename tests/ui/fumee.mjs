@@ -171,8 +171,9 @@ const reponses = {
   enregistrer_paiement: {
     id: 900,
     numero_recu: "RECU-2026-000001",
-    montant_total: 2_000,
+    montant_total: 4_000,
     affectations: [
+      { echeance_id: 0, annee: 2026, mois: 0, montant: 2_000, adhesion: true },
       { echeance_id: 1, annee: 2026, mois: 1, montant: 1_000 },
       { echeance_id: 2, annee: 2026, mois: 2, montant: 1_000 },
     ],
@@ -317,6 +318,8 @@ const reponses = {
       paye: 3_000,
       reste: 9_000,
       arrieres: 8_000,
+      droit_adhesion: 2_000,
+      reste_adhesion: 0,
       chemin: "YAOCRE › YAOCRE APPIA › Akesse Comoé",
     },
   ],
@@ -340,6 +343,8 @@ const reponses = {
       paye: 3_000,
       reste: 9_000,
       arrieres: 8_000,
+      droit_adhesion: 2_000,
+      reste_adhesion: 1_000,
     },
   ],
 };
@@ -392,6 +397,7 @@ assert.equal($("liste-clans").children.length, 1, "un clan affiché");
 assert.deepEqual(jetons(), ["Tous", "2026", "2025", "2024"], "quatre puces d'exercice");
 assert.equal(actif(), "2026", "l'exercice courant est sélectionné par défaut");
 assert.equal($("th-paye").textContent, "Payé 2026", "l'en-tête porte l'année");
+assert.equal($("th-adhesion").textContent, "Adhésion 2026");
 assert.equal($("fil").textContent, "", "aucun fil d'Ariane avant sélection");
 assert.equal($("menu-plus").hidden, true, "le menu Plus est fermé au départ");
 assert.equal($("bandeau").hidden, true, "pas de bandeau de démonstration");
@@ -419,6 +425,8 @@ assert.equal(ligne.children[1].textContent, "Comoé");
 assert.equal(ligne.children[3].textContent, fcf(3_000), "payé");
 assert.equal(ligne.children[4].textContent, fcf(9_000), "reste");
 assert.equal(ligne.children[5].textContent, fcf(8_000), "arriérés");
+assert.equal(ligne.children[6].textContent, fcf(1_000), "reste des frais d'adhésion");
+assert.match(ligne.children[6].title, /Frais d'adhésion/);
 assert.match($("compte-membres").textContent, /Exercice 2026/);
 
 // 1 bis. export CSV : il reprend exactement la liste affichée
@@ -440,11 +448,12 @@ assert.deepEqual(Array.from(exporte.args.colonnes), [
   "Payé 2026",
   "Reste 2026",
   "Arriérés 2026",
+  "Adhésion 2026",
   "Parent",
 ]);
 assert.deepEqual(
   Array.from(exporte.args.lignes, (ligne) => Array.from(ligne)),
-  [["Akesse", "Comoé", "actif", "3000", "9000", "8000", ""]],
+  [["Akesse", "Comoé", "actif", "3000", "9000", "8000", "1000", ""]],
   "mêmes valeurs que le tableau, montants nus",
 );
 assert.equal($("bandeau").hidden, false, "le chemin de l'export est affiché");
@@ -470,6 +479,7 @@ assert.deepEqual(Array.from(complet.args.colonnes), [
   "Payé 2026",
   "Reste 2026",
   "Arriérés 2026",
+  "Adhésion 2026",
   "Parent",
 ]);
 assert.deepEqual(Array.from(complet.args.lignes[0]), [
@@ -480,6 +490,7 @@ assert.deepEqual(Array.from(complet.args.lignes[0]), [
   "3000",
   "9000",
   "8000",
+  "0",
   "",
 ]);
 
@@ -499,6 +510,7 @@ await attendre();
 
 assert.equal(actif(), "Tous");
 assert.equal($("th-paye").textContent, "Payé");
+assert.equal($("th-adhesion").textContent, "Adhésion", "plus d'année dans l'en-tête");
 assert.equal(dernierAppel("membres")?.args.exerciceId, null, "aucun filtre d'exercice");
 assert.match($("compte-membres").textContent, /Tous exercices/);
 
@@ -545,7 +557,7 @@ assert.equal($("repartition").hidden, false, "la répartition s'affiche");
 assert.match($("repartition").textContent, /Imputé sur l'exercice 2026/);
 assert.match($("repartition").textContent, /janvier 2026/);
 assert.match($("repartition").textContent, /février 2026/);
-assert.match($("repartition").textContent, /Droit d'adhésion 2026/);
+assert.match($("repartition").textContent, /Frais d'adhésion 2026/);
 assert.match($("repartition").textContent, /janvier 2027 · .* par anticipation/);
 assert.match(
   $("repartition").textContent,
@@ -587,6 +599,11 @@ assert.equal($("montant").value, "", "le montant est vidé après enregistrement
 assert.match($("recu").textContent, /RECU-2026-000001/);
 assert.match($("recu").textContent, /janvier 2026/);
 assert.match($("recu").textContent, /février 2026/);
+// L'adhésion a un nom : elle s'affichait « undefined 2026 » sur le reçu.
+assert.ok(
+  $("recu").textContent.includes(`Frais d'adhésion 2026 — ${fcf(2_000)}`),
+  "la part d'adhésion du reçu est nommée",
+);
 
 // La feuille d'impression reprend le reçu à l'identique, et le bouton
 // déclenche bien l'impression du WebView.
@@ -594,7 +611,11 @@ assert.match($("impression").textContent, /RECU-2026-000001/);
 assert.match($("impression").textContent, /Akesse Comoé/);
 assert.match($("impression").textContent, /janvier 2026/);
 assert.ok(
-  $("impression").textContent.includes(fcf(2_000)),
+  $("impression").textContent.includes(`Frais d'adhésion 2026 — ${fcf(2_000)}`),
+  "la part d'adhésion imprimée est nommée",
+);
+assert.ok(
+  $("impression").textContent.includes(fcf(4_000)),
   "le montant imprimé est celui du reçu",
 );
 
@@ -656,7 +677,7 @@ assert.equal($("recherche-membre").value, "", "le champ se vide après le choix"
 $("fermer-feuille").click();
 
 // 8. fiche membre : l'historique des versements, depuis le tableau
-const boutonFiche = $("corps-membres").children[0].children[7].children[0];
+const boutonFiche = $("corps-membres").children[0].children[8].children[0];
 boutonFiche.click();
 await attendre();
 
@@ -777,7 +798,7 @@ assert.equal(creation?.args.fiche.statut, "actif");
 assert.equal(creation?.args.fiche.id, null, "aucun identifiant à la création");
 assert.equal($("voile-membre").hidden, true, "le formulaire se referme");
 
-$("corps-membres").children[0].children[7].children[0].click();
+$("corps-membres").children[0].children[8].children[0].click();
 await attendre();
 $("modifier-membre").click();
 await attendre();
@@ -1005,6 +1026,26 @@ assert.ok(
   "le reste à payer est imprimé",
 );
 
+const tableImprimee = $("impression").children[4];
+const entetesImprimes = tableImprimee.children[0].children[0].children.map(
+  (th) => th.textContent,
+);
+assert.deepEqual(entetesImprimes.slice(0, 7), [
+  "Nom",
+  "Prénom",
+  "Statut",
+  "Payé",
+  "Reste",
+  "Arriérés",
+  "Adhésion",
+]);
+assert.ok(
+  [fcf(1_000), "réglé", "—"].includes(
+    tableImprimee.children[1].children[0].children[6].textContent,
+  ),
+  "la colonne adhésion est imprimée",
+);
+
 const jour = new Date();
 const attendu =
   `${String(jour.getDate()).padStart(2, "0")}/` +
@@ -1026,6 +1067,11 @@ assert.equal($("voir-tous").hidden, false, "« Voir tous » reste visible");
 assert.equal($("corps-membres").children.length, 1);
 assert.equal(
   $("corps-membres").children[0].children[6].textContent,
+  "réglé",
+  "l'adhésion soldée se lit « réglé »",
+);
+assert.equal(
+  $("corps-membres").children[0].children[7].textContent,
   "YAOCRE › YAOCRE APPIA › Akesse Comoé",
   "la colonne Parent devient le chemin complet",
 );
