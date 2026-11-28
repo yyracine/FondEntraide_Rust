@@ -296,6 +296,12 @@ exécute bien les 56 tests du cœur — 8 unitaires, 34 acceptation,
 `./scripts/verifier.sh` (5 étapes alors, 6 depuis) et `cargo test -p fonds-core`
 (56 tests).
 
+Fait le 28 novembre : `90a06de` ajoute au script local la sixième étape de la
+CI. `./scripts/verifier.sh` lance désormais `python scripts/base_test.py
+--verifier` entre clippy et les tests du cœur, dans le même ordre que
+`.github/workflows/ci.yml` ; le §5 la compte parmi les six étapes au lieu de
+l'annoncer absente du script, et le tableau des scripts la mentionne.
+
 Restent des décisions optionnelles :
 
 1. Signer l'installeur si l'application est diffusée par téléchargement
@@ -310,12 +316,16 @@ sont détaillés au §13.
 ## 11. Dépôt
 
 - `origin` : https://github.com/yyracine/FondEntraide_Rust.git, branche `main`.
-- Derniers commits : `6df468d` base de test anonymisée et 56 tests dans la CI,
-  `a965ee3` script d'aide-mémoire, `fa54331` CI limitée aux
+- Derniers commits : `90a06de` sixième étape de `scripts/verifier.sh` (base de
+  test vérifiée aussi en local), `6df468d` base de test anonymisée et 56 tests
+  dans la CI, `a965ee3` script d'aide-mémoire, `fa54331` CI limitée aux
   tests qui se passent de la base, `1606c33` correctif d'anticipation et cinq
   tests, `24c8776` première CI, `3174210` aide-mémoire au niveau du code et
   caches ignorés, `c05877d` exercice orphelin conservé, `0eb4046` script de
   vérification.
+- CI : run `46149701453` vert sur `90a06de`, sous `windows-latest`, avec ses
+  six étapes de contrôle vertes — formatage, clippy, « Base de test conforme »
+  avant les tests du cœur, tests de la coquille, fumée de l'interface.
 - Aucun fichier de données nominatives n'a jamais été commité. Une seule base
   est versionnée : `core/tests/base_test.db`, la copie anonymisée de
   l'historique, sans un nom, un prénom, un téléphone ni une note réels.
