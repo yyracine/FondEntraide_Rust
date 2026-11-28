@@ -58,8 +58,33 @@ jobs:
       # exercices, mêmes montants, mêmes numéros de reçu — et aucun nom :
       # les 47 tests d'acceptation, de hiérarchie et de purge passent donc ici
       # comme sur le poste, sans que la CI approche les données réelles.
+      #
+      # Garde : les journaux du runner ne se lisent pas sans jeton GitHub, donc
+      # une suite silencieusement réduite passerait pour verte. L'étape compte
+      # les tests réellement exécutés et échoue si le total n'est pas celui
+      # attendu — 8 unitaires, 34 acceptation, 1 démonstration, 8 hiérarchie,
+      # 5 purge, soit 56. Un succès prouve ainsi, sans ouvrir le journal, que
+      # `cargo test -p fonds-core` a bien lancé les 56 tests.
       - name: Tests du cœur
-        run: cargo test -p fonds-core
+        shell: pwsh
+        run: |
+          $journal = Join-Path $env:RUNNER_TEMP "coeur.log"
+          cargo test -p fonds-core 2>&1 | Out-File -FilePath $journal -Encoding utf8
+          $code = $LASTEXITCODE
+          Select-String -Path $journal -Pattern '^(running |test result)' |
+            ForEach-Object { $_.Line }
+          if ($code -ne 0) { throw "cargo test -p fonds-core a échoué (code $code)." }
+
+          $attendus = 56
+          $total = 0
+          $motif = 'test result: ok\. (\d+) passed'
+          foreach ($ligne in (Select-String -Path $journal -Pattern $motif)) {
+            $total += [int]$ligne.Matches[0].Groups[1].Value
+          }
+          if ($total -ne $attendus) {
+            throw "Les tests du cœur ont lancé $total tests au lieu de $attendus : la suite complète n'a pas tourné."
+          }
+          Write-Output "Tests du cœur : $total tests passés (attendu $attendus)."
 
       - name: Tests de la coquille
         run: cargo test -p fonds-app
