@@ -62,6 +62,7 @@ de 54 feuilles.
 | `scripts/base_test.py` | Fabrique et contrôle la base de test anonymisée des suites |
 | `scripts/verifier.sh` | Enchaîne fmt, clippy, base de test, tests et fumée UI (`./scripts/verifier.sh`) |
 | `scripts/installeur.mjs` | Régénère l'installeur NSIS, correctif `utils.nsh` compris, et le contrôle (`node scripts/installeur.mjs`) |
+| `scripts/archive-livraison.mjs` | Compose l'archive « poste-neuf » — installeur, base réelle, `LISEZ-MOI` et empreintes — dans `target/livraison` (`node scripts/archive-livraison.mjs`) |
 | `tests/ui/fumee.mjs` | Test de fumée de l'interface avec un faux DOM |
 | `GUIDE_UTILISATEUR.md` | Mode d'emploi du caissier (source du guide intégré) |
 | `docs/historique/` | Documents de la version Python et de la migration |
