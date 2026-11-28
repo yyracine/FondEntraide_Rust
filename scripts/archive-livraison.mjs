@@ -9,14 +9,14 @@
 //!    base a exactement la même empreinte SHA-256 que l'originale ;
 //! 3. écrit le `LISEZ-MOI.txt` (procédure d'installation, report des données,
 //!    empreintes) ;
-//! 4. compresse le tout dans `livraison/Fonds-Entraide-poste-neuf.zip`, à la
-//!    racine du dépôt et hors de `target/`.
+//! 4. compresse le tout dans le dossier frère du dépôt
+//!    (`../Fond-Entraide-livraison`, hors du dépôt).
 //!
 //! La base est celle de l'installation réelle sur ce poste
 //! (`D:\Applications\<produit>\cotisations_v2.db`) ; `--base` impose un autre
 //! fichier. Uniquement des outils livrés avec Windows (`tasklist`, `tar`) :
-//! ni PowerShell ni dépendance npm. `livraison/` est ignoré par Git :
-//! l'archive contient des données nominatives et ne doit jamais être commitée.
+//! ni PowerShell ni dépendance npm. L'archive vit hors du dépôt — ni
+//! `cargo clean` ni `git clean -xdf` ne l'atteignent — et n'est jamais commitée.
 //! Le code de sortie vaut 1 dès qu'une étape échoue.
 
 import { spawnSync } from "node:child_process";
@@ -45,7 +45,12 @@ const installeur = path.join(
   "nsis",
   `${produit}_${version}_x64-setup.exe`,
 );
-const dossierLivraison = path.join(racine, "livraison");
+// Dossier frère du dépôt : `cargo clean` et `git clean -xdf` ne l'effacent pas.
+const dossierLivraison = path.resolve(
+  racine,
+  "..",
+  `${path.basename(racine)}-livraison`,
+);
 const archive = path.join(dossierLivraison, "Fonds-Entraide-poste-neuf.zip");
 const dossierTravail = path.join(os.tmpdir(), "fonds-livraison");
 const tar = path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe");
@@ -210,10 +215,10 @@ function main() {
     ]);
     if (code !== 0) echouer(`compression impossible (code ${code}) : ${sortie.trim()}`);
 
-    dire(`archive écrite : ${path.relative(racine, archive)} (${fs.statSync(archive).size} octets)`);
+    dire(`archive écrite : ${archive} (${fs.statSync(archive).size} octets)`);
     dire(`empreinte : ${empreinte(archive)}`);
     dire(
-      "hors de target/ : cargo clean ne l'efface pas ; le dossier reste ignoré par Git.",
+      "hors du dépôt : ni cargo clean ni git clean -xdf ne l'effacent.",
     );
   } finally {
     // Rien de nominatif ne doit rester en clair dans %TEMP%.

@@ -18,11 +18,10 @@
 # `scripts/base_test.py`, qui le vérifie avant d'écrire).
 !core/tests/base_test.db
 
-# Sauvegardes, exports et archive de livraison locaux (données nominatives).
-# `/livraison/` est hors de `target/` : `cargo clean` ne l'efface pas.
+# Sauvegardes et exports locaux (données nominatives). L'archive de livraison
+# vit hors du dépôt, dans `..\Fond-Entraide-livraison` : rien à ignorer ici.
 sauvegardes/
 exports/
-/livraison/
 
 # Caches et artefacts locaux
 __pycache__/

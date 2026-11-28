@@ -62,7 +62,7 @@ de 54 feuilles.
 | `scripts/base_test.py` | Fabrique et contrôle la base de test anonymisée des suites |
 | `scripts/verifier.sh` | Enchaîne fmt, clippy, base de test, tests et fumée UI (`./scripts/verifier.sh`) |
 | `scripts/installeur.mjs` | Régénère l'installeur NSIS, correctif `utils.nsh` compris, et le contrôle (`node scripts/installeur.mjs`) |
-| `scripts/archive-livraison.mjs` | Compose l'archive « poste-neuf » — installeur, base réelle, `LISEZ-MOI` et empreintes — dans `livraison/`, hors de `target` et ignoré par Git (`node scripts/archive-livraison.mjs`) |
+| `scripts/archive-livraison.mjs` | Compose l'archive « poste-neuf » — installeur, base réelle, `LISEZ-MOI` et empreintes — dans `D:\Documents\Dev\FreeBuff_Rust\Fond-Entraide-livraison`, hors du dépôt (`node scripts/archive-livraison.mjs`) |
 | `tests/ui/fumee.mjs` | Test de fumée de l'interface avec un faux DOM |
 | `GUIDE_UTILISATEUR.md` | Mode d'emploi du caissier (source du guide intégré) |
 | `docs/historique/` | Documents de la version Python et de la migration |
@@ -348,11 +348,13 @@ tourne, copie la base réelle — `D:\Applications\Fonds d'Entraide\cotisations_
 par défaut, `--base` sinon — avec sa garde `-wal`, compare les empreintes
 SHA-256 de la source et de la copie, joint l'installeur et un `LISEZ-MOI.txt`
 UTF-8 qui porte la procédure et les empreintes, puis écrit ses trois entrées
-dans `livraison/Fonds-Entraide-poste-neuf.zip`, à la racine du dépôt et hors de
-`target/` : `cargo clean` ne l'efface plus, et le dossier reste ignoré par Git
-comme `sauvegardes/` et `exports/`. L'archive livrée le 28 novembre y a été
-déplacée depuis `target/livraison` (2 932 124 o). Éprouvé : nominal vert, refus
-quand l'application tourne, `--base` inexistant ou sans valeur rejeté.
+dans le dossier frère du dépôt,
+`D:\Documents\Dev\FreeBuff_Rust\Fond-Entraide-livraison`, et non plus dans
+`target/` ni dans le dépôt : ni `cargo clean` ni `git clean -xdf` ne l'effacent
+désormais. L'archive livrée le 28 novembre y a été déplacée successivement
+depuis `target/livraison` puis `livraison/` (2 932 124 o). Éprouvé : nominal
+vert, refus quand l'application tourne, `--base` inexistant ou sans valeur
+rejeté.
 
 Restent des décisions optionnelles :
 
@@ -368,8 +370,8 @@ sont détaillés au §13.
 ## 11. Dépôt
 
 - `origin` : https://github.com/yyracine/FondEntraide_Rust.git, branche `main`.
-- Derniers commits : `6f89740` archive de livraison rangée dans `livraison/`,
-  hors de `target/`, `ed0597d` archive de livraison « poste-neuf » composée
+- Derniers commits : `6f89740` archive de livraison sortie de `target/`,
+  `ed0597d` archive de livraison « poste-neuf » composée
   par un script (`scripts/archive-livraison.mjs`), `4ffdeb8` restauration de
   la clé et du raccourci
   garantie même quand le contrôle échoue (sauvegarde conservée), `33df213` clé
