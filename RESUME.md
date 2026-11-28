@@ -373,8 +373,9 @@ sont détaillés au §13.
   vérification.
 - CI : runs `46149701453` sur `90a06de`, `46151066307` sur `e7e4817`,
   `46157254923` sur `d5938fb`, `46161985548` sur `573819e`,
-  `46174345391` (run 17) sur `d1626ec`, `46175998606` (run 18) sur `33df213`
-  et `46179693362` (run 19) sur `4ffdeb8`, verts sous `windows-latest`, avec
+  `46174345391` (run 17) sur `d1626ec`, `46175998606` (run 18) sur `33df213`,
+  `46179693362` (run 19) sur `4ffdeb8` et `46180454504` (run 20) sur
+  `917e96d`, verts sous `windows-latest`, avec
   leurs six étapes de contrôle vertes — formatage,
   clippy, « Base de test conforme » avant les tests du cœur, tests de la
   coquille, fumée de l'interface.
