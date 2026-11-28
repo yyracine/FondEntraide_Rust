@@ -34,7 +34,7 @@ de 54 feuilles.
 - **Changement de poste (13 novembre)** : l'application installée ne trouvait
   plus sa base ; le chemin est désormais résolu de façon portable (§4) et
   l'installeur a été reconstruit avec le correctif et le nouveau logo (§12).
-- Branche `main` synchronisée avec `origin` au 28 novembre, sur `6df468d`
+- Branche `main` synchronisée avec `origin` au 28 novembre, sur `ed0597d`
   (base de test anonymisée, 56 tests du cœur exécutés par la CI).
 - **Tests et CI (27–28 novembre)** : les 56 tests du cœur passent en local, et
   `.github/workflows/ci.yml` exécute désormais les 47 tests d'acceptation, de
@@ -342,6 +342,16 @@ vide), grâce à deux fixtures ajoutées à la liste complète ; le guide (§5 e
 `scripts/docs.mjs`. `./scripts/verifier.sh` vert (6 étapes), run
 `46161985548` vert sur `windows-latest`.
 
+Toujours le 28 novembre : `ed0597d` scripte l'archive « poste-neuf ».
+`node scripts/archive-livraison.mjs` refuse de partir si `fonds-app.exe`
+tourne, copie la base réelle — `D:\Applications\Fonds d'Entraide\cotisations_v2.db`
+par défaut, `--base` sinon — avec sa garde `-wal`, compare les empreintes
+SHA-256 de la source et de la copie, joint l'installeur et un `LISEZ-MOI.txt`
+UTF-8 qui porte la procédure et les empreintes, puis écrit ses trois entrées
+dans `target/livraison/Fonds-Entraide-poste-neuf.zip` par `tar.exe`. Éprouvé :
+nominal vert (archive de 2 932 124 o), refus quand l'application tourne,
+`--base` inexistant ou sans valeur rejeté.
+
 Restent des décisions optionnelles :
 
 1. Signer l'installeur si l'application est diffusée par téléchargement
@@ -356,7 +366,9 @@ sont détaillés au §13.
 ## 11. Dépôt
 
 - `origin` : https://github.com/yyracine/FondEntraide_Rust.git, branche `main`.
-- Derniers commits : `4ffdeb8` restauration de la clé et du raccourci
+- Derniers commits : `ed0597d` archive de livraison « poste-neuf » composée
+  par un script (`scripts/archive-livraison.mjs`), `4ffdeb8` restauration de
+  la clé et du raccourci
   garantie même quand le contrôle échoue (sauvegarde conservée), `33df213` clé
   et raccourci d'une installation réelle sauvegardés puis restaurés pendant le
   contrôle, `d1626ec` script
@@ -376,11 +388,12 @@ sont détaillés au §13.
   `46157254923` sur `d5938fb`, `46161985548` sur `573819e`,
   `46174345391` (run 17) sur `d1626ec`, `46175998606` (run 18) sur `33df213`,
   `46179693362` (run 19) sur `4ffdeb8`, `46180454504` (run 20) sur `917e96d`
-  et `46180959781` (run 21) sur `8a858fb`, verts sous `windows-latest`, avec
+  et `46180959781` (run 21) sur `8a858fb` et `46182653538` (run 23) sur
+  `ed0597d`, verts sous `windows-latest`, avec
   leurs six étapes de contrôle vertes — formatage,
   clippy, « Base de test conforme » avant les tests du cœur, tests de la
   coquille, fumée de l'interface.
-- Convention : cette liste s'arrête au run 21. Un commit qui ne touche que ce
+- Convention : cette liste s'arrête au run 23. Un commit qui ne touche que ce
   journal n'y ajoute pas son propre run, sinon chaque mise à jour du §11
   demanderait un commit de plus pour consigner le run du commit précédent, sans
   fin. Seuls les commits de code, de tests ou de configuration y entrent, avec
