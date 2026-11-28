@@ -62,7 +62,7 @@ de 54 feuilles.
 | `scripts/base_test.py` | Fabrique et contrôle la base de test anonymisée des suites |
 | `scripts/verifier.sh` | Enchaîne fmt, clippy, base de test, tests et fumée UI (`./scripts/verifier.sh`) |
 | `scripts/installeur.mjs` | Régénère l'installeur NSIS, correctif `utils.nsh` compris, et le contrôle (`node scripts/installeur.mjs`) |
-| `scripts/archive-livraison.mjs` | Compose l'archive « poste-neuf » — installeur, base réelle, `LISEZ-MOI` et empreintes — dans `target/livraison` (`node scripts/archive-livraison.mjs`) |
+| `scripts/archive-livraison.mjs` | Compose l'archive « poste-neuf » — installeur, base réelle, `LISEZ-MOI` et empreintes — dans `livraison/`, hors de `target` et ignoré par Git (`node scripts/archive-livraison.mjs`) |
 | `tests/ui/fumee.mjs` | Test de fumée de l'interface avec un faux DOM |
 | `GUIDE_UTILISATEUR.md` | Mode d'emploi du caissier (source du guide intégré) |
 | `docs/historique/` | Documents de la version Python et de la migration |
@@ -348,9 +348,11 @@ tourne, copie la base réelle — `D:\Applications\Fonds d'Entraide\cotisations_
 par défaut, `--base` sinon — avec sa garde `-wal`, compare les empreintes
 SHA-256 de la source et de la copie, joint l'installeur et un `LISEZ-MOI.txt`
 UTF-8 qui porte la procédure et les empreintes, puis écrit ses trois entrées
-dans `target/livraison/Fonds-Entraide-poste-neuf.zip` par `tar.exe`. Éprouvé :
-nominal vert (archive de 2 932 124 o), refus quand l'application tourne,
-`--base` inexistant ou sans valeur rejeté.
+dans `livraison/Fonds-Entraide-poste-neuf.zip`, à la racine du dépôt et hors de
+`target/` : `cargo clean` ne l'efface plus, et le dossier reste ignoré par Git
+comme `sauvegardes/` et `exports/`. L'archive livrée le 28 novembre y a été
+déplacée depuis `target/livraison` (2 932 124 o). Éprouvé : nominal vert, refus
+quand l'application tourne, `--base` inexistant ou sans valeur rejeté.
 
 Restent des décisions optionnelles :
 

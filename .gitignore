@@ -18,9 +18,11 @@
 # `scripts/base_test.py`, qui le vérifie avant d'écrire).
 !core/tests/base_test.db
 
-# Sauvegardes et exports locaux (données nominatives)
+# Sauvegardes, exports et archive de livraison locaux (données nominatives).
+# `/livraison/` est hors de `target/` : `cargo clean` ne l'efface pas.
 sauvegardes/
 exports/
+/livraison/
 
 # Caches et artefacts locaux
 __pycache__/

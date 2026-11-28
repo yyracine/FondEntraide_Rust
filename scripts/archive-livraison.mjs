@@ -9,12 +9,13 @@
 //!    base a exactement la même empreinte SHA-256 que l'originale ;
 //! 3. écrit le `LISEZ-MOI.txt` (procédure d'installation, report des données,
 //!    empreintes) ;
-//! 4. compresse le tout dans `target/livraison/Fonds-Entraide-poste-neuf.zip`.
+//! 4. compresse le tout dans `livraison/Fonds-Entraide-poste-neuf.zip`, à la
+//!    racine du dépôt et hors de `target/`.
 //!
 //! La base est celle de l'installation réelle sur ce poste
 //! (`D:\Applications\<produit>\cotisations_v2.db`) ; `--base` impose un autre
 //! fichier. Uniquement des outils livrés avec Windows (`tasklist`, `tar`) :
-//! ni PowerShell ni dépendance npm. `target/livraison` est ignoré par Git :
+//! ni PowerShell ni dépendance npm. `livraison/` est ignoré par Git :
 //! l'archive contient des données nominatives et ne doit jamais être commitée.
 //! Le code de sortie vaut 1 dès qu'une étape échoue.
 
@@ -44,7 +45,7 @@ const installeur = path.join(
   "nsis",
   `${produit}_${version}_x64-setup.exe`,
 );
-const dossierLivraison = path.join(racine, "target", "livraison");
+const dossierLivraison = path.join(racine, "livraison");
 const archive = path.join(dossierLivraison, "Fonds-Entraide-poste-neuf.zip");
 const dossierTravail = path.join(os.tmpdir(), "fonds-livraison");
 const tar = path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe");
@@ -212,7 +213,7 @@ function main() {
     dire(`archive écrite : ${path.relative(racine, archive)} (${fs.statSync(archive).size} octets)`);
     dire(`empreinte : ${empreinte(archive)}`);
     dire(
-      "à déplacer hors du dépôt : target/ est ignoré par Git et effacé par cargo clean.",
+      "hors de target/ : cargo clean ne l'efface pas ; le dossier reste ignoré par Git.",
     );
   } finally {
     // Rien de nominatif ne doit rester en clair dans %TEMP%.
