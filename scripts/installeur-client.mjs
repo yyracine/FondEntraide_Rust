@@ -406,6 +406,8 @@ function texteNotice() {
     "   Ce .exe contient des données nominatives réelles. Ne le déposez pas dans",
     "   un dépôt Git, ne le partagez pas, effacez-le une fois l'installation",
     "   faite.",
+    "   Ce .exe est le seul fichier de données qui vous est remis : rien d'autre",
+    "   n'accompagne l'installation.",
     "",
     "Empreinte (SHA-256)",
     "-------------------",

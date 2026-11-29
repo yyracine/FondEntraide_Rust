@@ -168,7 +168,8 @@ travailler si `fonds-app.exe` tourne ou si le journal `-wal` de la base n'est
 pas vide, et vérifie que la copie de la base est identique à l'octet près ;
 `--base <fichier>` impose une autre base. L'archive contient des données
 nominatives : elle vit hors du dépôt, où ni `cargo clean` ni `git clean -xdf`
-ne l'effacent.
+ne l'effacent ; elle n'est pas conservée à la racine du dossier de livraison,
+qui ne garde que le .exe et sa notice, le zip se régénérant à la demande.
 
 Pour un client qui ne connaît rien à l'informatique, `node
 scripts/installeur-client.mjs` compose un `.exe` unique, posé dans le dossier
