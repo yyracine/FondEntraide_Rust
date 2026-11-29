@@ -34,9 +34,10 @@ de 54 feuilles.
 - **Changement de poste (13 novembre)** : l'application installée ne trouvait
   plus sa base ; le chemin est désormais résolu de façon portable (§4) et
   l'installeur a été reconstruit avec le correctif et le nouveau logo (§12).
-- Branche `main` synchronisée avec `origin` au 29 novembre, sur `dfda23a`
-  (installateur client « clé en main » pour un poste non informaticien et sa
-  notice, éprouvés dans `%TEMP%`).
+- Branche `main` synchronisée avec `origin` au 29 novembre, sur `ed6b197`
+  (installateur client « clé en main » pour un poste non informaticien, sa
+  notice, et un raccourci du menu Démarrer restauré seulement si sa cible
+  existe, le tout éprouvé dans `%TEMP%`).
 - **Tests et CI (27–28 novembre)** : les 56 tests du cœur passent en local, et
   `.github/workflows/ci.yml` exécute désormais les 47 tests d'acceptation, de
   hiérarchie et de purge sur `core/tests/base_test.db` — copie anonymisée de
@@ -406,8 +407,9 @@ sont détaillés au §13.
 ## 11. Dépôt
 
 - `origin` : https://github.com/yyracine/FondEntraide_Rust.git, branche `main`.
-- Derniers commits : `dfda23a` notice du livrable écrite par le script avec
-  l'empreinte du .exe, `4b760db` installateur client « clé en main »
+- Derniers commits : `ed6b197` raccourci du menu Démarrer restauré seulement
+  si sa cible existe encore, `dfda23a` notice du livrable écrite par le script
+  avec l'empreinte du .exe, `4b760db` installateur client « clé en main »
   (désinstallation préalable en silencieux, base déposée dans le profil,
   livrable unique éprouvé dans `%TEMP%`), `f4f2a79` archive de livraison sortie
   du dépôt, dans `..\Fond-Entraide-livraison`, `ed0597d` archive de livraison
@@ -434,14 +436,14 @@ sont détaillés au §13.
   `46174345391` (run 17) sur `d1626ec`, `46175998606` (run 18) sur `33df213`,
   `46179693362` (run 19) sur `4ffdeb8`, `46180454504` (run 20) sur `917e96d`,
   `46180959781` (run 21) sur `8a858fb`, `46182653538` (run 23) sur `ed0597d`,
-  `46184996890` (run 24) sur `6f89740`, `46186095407` (run 25) sur `f4f2a79`
-  `46273101906` (run 31) sur `4b760db`
-  et `46274210730` (run 33) sur `dfda23a`,
+  `46184996890` (run 24) sur `6f89740`, `46186095407` (run 25) sur `f4f2a79`,
+  `46273101906` (run 31) sur `4b760db`, `46274210730` (run 33) sur `dfda23a`
+  et `46275525756` (run 35) sur `ed6b197`,
   verts sous `windows-latest`, avec
   leurs six étapes de contrôle vertes — formatage,
   clippy, « Base de test conforme » avant les tests du cœur, tests de la
   coquille, fumée de l'interface.
-- Convention : cette liste s'arrête au run 33. Un commit qui ne touche que ce
+- Convention : cette liste s'arrête au run 35. Un commit qui ne touche que ce
   journal n'y ajoute pas son propre run, sinon chaque mise à jour du §11
   demanderait un commit de plus pour consigner le run du commit précédent, sans
   fin. Seuls les commits de code, de tests ou de configuration y entrent, avec
