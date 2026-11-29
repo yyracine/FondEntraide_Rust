@@ -393,6 +393,36 @@ par `node scripts/archive-livraison.mjs`). Une courte notice,
 script : double-clic, écran SmartScreen d'un installeur non signé, emplacement
 de la base dans le profil et sort d'une installation précédente.
 
+Toujours le 29 novembre : le profil `%APPDATA%\bj.fonds.entraide` est vidé,
+sa base ne faisant que doubler celle de `D:\Applications\Fonds d'Entraide`,
+que l'application lit d'abord (§4). Avant suppression, cette base est copiée
+telle quelle dans `cotisations_v2-2026-11-29.db` — 458 752 octets, identique à
+l'octet, empreinte `6e1ed9b2…c55682` — et les deux `.avant-installation`,
+plus les fichiers `-wal` (sans transaction) et `-shm`, disparaissent avec
+elle ; le dossier reste vide. Cette copie est une donnée nominative, pas un
+livrable : elle est rangée dans `..\Fond-Entraide-livraison\donnees-nominatives\`,
+sous-dossier distinct qui ne part jamais chez le client. La racine du dossier
+de livraison ne garde donc que le .exe et sa notice.
+
+Toujours le 29 novembre : les données d'essais restées à la racine du dépôt
+sont triées, après un audit mené uniquement sur des copies dans `%TEMP%`. Les
+copies portaient la même base que celle en service — 599 membres, 227
+paiements, 1 807 000 F — à la colonne `membres.date_entree` près. Trois pièces
+sont archivées dans `..\Fond-Entraide-livraison\donnees-nominatives`, sous-dossier
+qui ne part jamais chez le client : `cotisations.db` (339 968 o, la base de
+l'ancienne application Python, `46615a29…8282cc`) et les deux seuls témoins
+des corrections de noms, `avant_correction_noms_20261109_134410.db`
+(335 872 o) et `avant_correction_prenoms_20261109_134650.db` (339 968 o),
+empreintes comparées à la source avant suppression. Le reste est retiré :
+24 fichiers, 5 204 210 octets (4,96 Mio) — `cotisations_backup_test1.db`,
+`cotisations_v2.db` de la racine avec ses `-shm` et `-wal`, `familles.db`, les
+six bases de `sauvegardes/` et les huit fichiers de `sauvegardes/archives/`,
+les quatre CSV d'`exports/`, dont un nominatif. Tous étaient ignorés par Git
+et aucun n'était versionné. La base en service
+`D:\Applications\Fonds d'Entraide\cotisations_v2.db` n'a pas été ouverte et
+garde l'empreinte `6e1ed9b2…c55682` ; `core/tests/base_test.db`, anonymisée et
+versionnée, est intacte.
+
 Restent des décisions optionnelles :
 
 1. Signer l'installeur si l'application est diffusée par téléchargement
