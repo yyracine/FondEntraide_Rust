@@ -188,6 +188,12 @@ impose une autre base. À côté du livrable, le script écrit
 installeur non signé, emplacement de la base et sort d'une installation
 précédente.
 
+Seuls le .exe et sa notice sont remis au client. Les données nominatives
+gardées pour archive — la copie datée de la base et les anciennes bases de
+correction de noms — sont rangées dans le sous-dossier `donnees-nominatives`
+du dossier de livraison, distinct du livrable : ce sous-dossier ne part jamais
+chez le client.
+
 ### Signature numérique et SmartScreen
 
 Un installeur non signé déclenche « Windows a protégé votre PC » :

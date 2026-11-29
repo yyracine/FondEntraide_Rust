@@ -34,10 +34,11 @@ de 54 feuilles.
 - **Changement de poste (13 novembre)** : l'application installée ne trouvait
   plus sa base ; le chemin est désormais résolu de façon portable (§4) et
   l'installeur a été reconstruit avec le correctif et le nouveau logo (§12).
-- Branche `main` synchronisée avec `origin` au 29 novembre, sur `ed6b197`
-  (installateur client « clé en main » pour un poste non informaticien, sa
-  notice, et un raccourci du menu Démarrer restauré seulement si sa cible
-  existe, le tout éprouvé dans `%TEMP%`).
+- Branche `main` synchronisée avec `origin` au 29 novembre ; le dernier commit
+  de code est `ed6b197` (installateur client « clé en main » pour un poste non
+  informaticien, sa notice, et un raccourci du menu Démarrer restauré seulement
+  si sa cible existe, le tout éprouvé dans `%TEMP%`), les commits suivants ne
+  touchant que le journal.
 - **Tests et CI (27–28 novembre)** : les 56 tests du cœur passent en local, et
   `.github/workflows/ci.yml` exécute désormais les 47 tests d'acceptation, de
   hiérarchie et de purge sur `core/tests/base_test.db` — copie anonymisée de
