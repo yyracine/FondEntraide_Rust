@@ -64,7 +64,7 @@ de 54 feuilles.
 | `scripts/verifier.sh` | Enchaîne fmt, clippy, base de test, tests et fumée UI (`./scripts/verifier.sh`) |
 | `scripts/installeur.mjs` | Régénère l'installeur NSIS, correctif `utils.nsh` compris, et le contrôle (`node scripts/installeur.mjs`) |
 | `scripts/archive-livraison.mjs` | Compose l'archive « poste-neuf » — installeur, base réelle, `LISEZ-MOI` et empreintes — dans `D:\Documents\Dev\FreeBuff_Rust\Fond-Entraide-livraison`, hors du dépôt (`node scripts/archive-livraison.mjs`) |
-| `scripts/installeur-client.mjs` | Compose l'installateur « clé en main » d'un poste client — désinstallation préalable, installation, base déposée dans le profil — auprès de l'archive, et l'éprouve dans `%TEMP%` (`node scripts/installeur-client.mjs`) |
+| `scripts/installeur-client.mjs` | Compose l'installateur « clé en main » d'un poste client — désinstallation préalable, installation, base déposée dans le profil — et sa notice dans le dossier de livraison, puis l'éprouve dans `%TEMP%` (`node scripts/installeur-client.mjs`) |
 | `tests/ui/fumee.mjs` | Test de fumée de l'interface avec un faux DOM |
 | `GUIDE_UTILISATEUR.md` | Mode d'emploi du caissier (source du guide intégré) |
 | `docs/historique/` | Documents de la version Python et de la migration |
@@ -387,7 +387,10 @@ profil) fidèles, désinstallation propre, clé et raccourci réels restaurés.
 Livrable : `Fonds-Entraide-installation-client.exe`, 2 963 211 octets,
 `cfd67ee6…`. Le dossier de livraison ne garde que ce .exe : l'archive
 `Fonds-Entraide-poste-neuf.zip` y a été retirée le 29 novembre (elle se régénère
-par `node scripts/archive-livraison.mjs`).
+par `node scripts/archive-livraison.mjs`). Une courte notice,
+`LISEZ-MOI-installation-client.txt`, est écrite à côté du livrable par le même
+script : double-clic, écran SmartScreen d'un installeur non signé, emplacement
+de la base dans le profil et sort d'une installation précédente.
 
 Restent des décisions optionnelles :
 

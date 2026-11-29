@@ -15,7 +15,9 @@
 //!    raccourci de l'installation réelle sont exportés puis restaurés, y compris
 //!    si le contrôle échoue ;
 //! 4. écrit le .exe final hors du dépôt, dans le dossier frère
-//!    `../Fond-Entraide-livraison`, avec son empreinte SHA-256.
+//!    `../Fond-Entraide-livraison`, avec son empreinte SHA-256, et la notice
+//!    `LISEZ-MOI-installation-client.txt` à côté de lui — le dossier de
+//!    livraison ne contient qu'un .exe, sans mode d'emploi pour autant.
 //!
 //! Ce que fait le .exe livré, dans l'ordre : fermeture de l'application si elle
 //! tourne (fermeture douce, puis forcée), copie de la base de l'installation
@@ -64,6 +66,10 @@ const dossierLivraison = path.resolve(
 const livrable = path.join(
   dossierLivraison,
   "Fonds-Entraide-installation-client.exe",
+);
+const notice = path.join(
+  dossierLivraison,
+  "LISEZ-MOI-installation-client.txt",
 );
 const dossierTravail = path.join(os.tmpdir(), "fonds-client");
 const dossierEssai = path.join(os.tmpdir(), "fonds-client-essai");
@@ -348,6 +354,69 @@ function compiler(nsi, sortie) {
   }
 }
 
+/* --------------------------------- notice -------------------------------- */
+
+// La notice s'adresse à un lecteur qui ne connaît rien à l'informatique : elle
+// double-clique, l'écran SmartScreen d'un installeur non signé, l'emplacement
+// de la base et le sort d'une installation précédente. Comme le livrable, elle
+// vit hors du dépôt.
+function texteNotice() {
+  return [
+    "FONDS D'ENTRAIDE — installation sur un poste client",
+    "===================================================",
+    "",
+    "1. Installation",
+    "   Double-cliquez sur Fonds-Entraide-installation-client.exe.",
+    "   - Aucun droit administrateur n'est demandé : l'application s'installe",
+    "     pour votre compte Windows.",
+    "   - Windows affichera peut-être « Windows a protégé votre PC » : cliquez",
+    "     sur « Informations complémentaires », puis sur « Exécuter quand même ».",
+    "     Ce message vient de ce que l'installeur n'est pas signé, pas du",
+    "     fichier : rien n'est modifié en dehors de vos dossiers personnels.",
+    "   - Si le Fonds d'Entraide est ouvert, l'installeur le ferme avant de",
+    "     continuer.",
+    "   - À la fin, laissez cochée la case « Lancer le Fonds d'Entraide », ou",
+    "     lancez-le depuis le menu Démarrer.",
+    "",
+    "2. Vos données",
+    `   La base de cotisations (${nomBase}) est déposée dans`,
+    `   %APPDATA%\\${identifiant}\\${nomBase}.`,
+    "   Ce dossier appartient à votre profil Windows : une désinstallation ne",
+    "   l'efface pas, et vos membres comme vos versements restent en place.",
+    "",
+    "3. Si une version précédente est déjà installée",
+    "   L'installeur la désinstalle d'abord, puis installe celle-ci ; le menu",
+    "   Démarrer et la liste des applications pointent alors sur la nouvelle.",
+    "   Une base déjà présente — dans votre profil ou dans l'ancien dossier —",
+    `   est copiée avant tout remplacement sous ${nomBase}.avant-installation`,
+    "   (puis .avant-installation.2, .3… si ce nom est déjà pris) : rien n'est",
+    "   écrasé sans copie.",
+    "",
+    "4. Plus tard",
+    "   Relancez simplement un .exe plus récent : même identifiant, mêmes",
+    "   données. En cas de doute, l'application offre « Sauvegardes » puis",
+    "   « Sauvegarder maintenant ».",
+    "",
+    "5. Confidentialité",
+    "   Ce .exe contient des données nominatives réelles. Ne le déposez pas dans",
+    "   un dépôt Git, ne le partagez pas, effacez-le une fois l'installation",
+    "   faite.",
+    "",
+    "Empreinte (SHA-256)",
+    "-------------------",
+    `${empreinte(livrable)}  ${path.basename(livrable)}`,
+    "",
+    `Notice écrite le ${new Date().toLocaleDateString("fr-FR")} par`,
+    "scripts/installeur-client.mjs, en même temps que le livrable.",
+    "",
+  ].join("\r\n");
+}
+
+function ecrireNotice() {
+  fs.writeFileSync(notice, texteNotice(), "utf8");
+  dire(`notice : ${notice}`);
+}
+
 /* ------------------------- sauvegarde de l'état réel --------------------- */
 
 const etatReel = { cle: false, cleEditeur: false, raccourci: false };
@@ -549,6 +618,7 @@ function main() {
     compiler(nsi, livrable);
 
     if (!process.argv.includes("--sans-controle")) controler(base);
+    ecrireNotice();
   } finally {
     fs.rmSync(dossierTravail, { recursive: true, force: true });
   }

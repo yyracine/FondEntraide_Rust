@@ -182,7 +182,9 @@ d'essai dans `%TEMP%` : installation silencieuse, empreinte de l'exécutable
 installé, base déposée à l'identique, copies de sauvegarde, désinstallation ;
 la clé et le raccourci de l'installation réelle, exportés au départ, sont remis
 ensuite. `--sans-controle` saute l'essai, `--base <fichier>` impose une autre
-base.
+base. À côté du livrable, le script écrit `LISEZ-MOI-installation-client.txt` :
+double-clic, écran SmartScreen d'un installeur non signé, emplacement de la base
+et sort d'une installation précédente.
 
 ### Signature numérique et SmartScreen
 
