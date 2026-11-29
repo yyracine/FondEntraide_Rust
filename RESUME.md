@@ -35,10 +35,10 @@ de 54 feuilles.
   plus sa base ; le chemin est désormais résolu de façon portable (§4) et
   l'installeur a été reconstruit avec le correctif et le nouveau logo (§12).
 - Branche `main` synchronisée avec `origin` au 29 novembre ; le dernier commit
-  de code est `ed6b197` (installateur client « clé en main » pour un poste non
-  informaticien, sa notice, et un raccourci du menu Démarrer restauré seulement
-  si sa cible existe, le tout éprouvé dans `%TEMP%`), les commits suivants ne
-  touchant que le journal.
+  de code est `3b4f260` (notice et README relus pour qu'aucun des deux ne
+  laisse croire que la base nominative fait partie du livrable), les commits
+  qui le suivent ne touchant que le journal. Avant lui, `ed6b197` avait
+  restauré le raccourci du menu Démarrer seulement si sa cible existe encore.
 - **Tests et CI (27–28 novembre)** : les 56 tests du cœur passent en local, et
   `.github/workflows/ci.yml` exécute désormais les 47 tests d'acceptation, de
   hiérarchie et de purge sur `core/tests/base_test.db` — copie anonymisée de
@@ -424,6 +424,18 @@ et aucun n'était versionné. La base en service
 garde l'empreinte `6e1ed9b2…c55682` ; `core/tests/base_test.db`, anonymisée et
 versionnée, est intacte.
 
+Toujours le 29 novembre : la notice du livrable et le README sont relus pour
+qu'aucun des deux ne laisse croire que la base nominative accompagne le
+livrable. Le §5 de la notice, produite par `scripts/installeur-client.mjs`,
+ajoute que le .exe est le seul fichier de données remis et que rien d'autre
+n'accompagne l'installation ; le texte déjà déposé dans le dossier de
+livraison reçoit les mêmes mots sans relancer le script, et reste donc
+identique à ce qu'il écrirait. Le README, dont la phrase sur l'archive
+laissait entendre que le zip « poste-neuf » — qui contient la base réelle —
+stationnait dans le dossier, précise que cette archive n'est pas conservée à
+la racine du dossier de livraison, laquelle ne garde que le .exe et sa
+notice. Commit `3b4f260`, run 39 vert.
+
 Restent des décisions optionnelles :
 
 1. Signer l'installeur si l'application est diffusée par téléchargement
@@ -438,8 +450,10 @@ sont détaillés au §13.
 ## 11. Dépôt
 
 - `origin` : https://github.com/yyracine/FondEntraide_Rust.git, branche `main`.
-- Derniers commits : `ed6b197` raccourci du menu Démarrer restauré seulement
-  si sa cible existe encore, `dfda23a` notice du livrable écrite par le script
+- Derniers commits : `3b4f260` notice et README relus pour que la base
+  nominative ne passe pas pour un livrable, `ed6b197` raccourci du menu
+  Démarrer restauré seulement si sa cible existe encore, `dfda23a` notice du
+  livrable écrite par le script
   avec l'empreinte du .exe, `4b760db` installateur client « clé en main »
   (désinstallation préalable en silencieux, base déposée dans le profil,
   livrable unique éprouvé dans `%TEMP%`), `f4f2a79` archive de livraison sortie
@@ -468,13 +482,14 @@ sont détaillés au §13.
   `46179693362` (run 19) sur `4ffdeb8`, `46180454504` (run 20) sur `917e96d`,
   `46180959781` (run 21) sur `8a858fb`, `46182653538` (run 23) sur `ed0597d`,
   `46184996890` (run 24) sur `6f89740`, `46186095407` (run 25) sur `f4f2a79`,
-  `46273101906` (run 31) sur `4b760db`, `46274210730` (run 33) sur `dfda23a`
-  et `46275525756` (run 35) sur `ed6b197`,
+  `46273101906` (run 31) sur `4b760db`, `46274210730` (run 33) sur `dfda23a`,
+  `46275525756` (run 35) sur `ed6b197` et `46285262422` (run 39) sur
+  `3b4f260`,
   verts sous `windows-latest`, avec
   leurs six étapes de contrôle vertes — formatage,
   clippy, « Base de test conforme » avant les tests du cœur, tests de la
   coquille, fumée de l'interface.
-- Convention : cette liste s'arrête au run 35. Un commit qui ne touche que ce
+- Convention : cette liste s'arrête au run 39. Un commit qui ne touche que ce
   journal n'y ajoute pas son propre run, sinon chaque mise à jour du §11
   demanderait un commit de plus pour consigner le run du commit précédent, sans
   fin. Seuls les commits de code, de tests ou de configuration y entrent, avec
