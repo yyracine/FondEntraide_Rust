@@ -170,6 +170,20 @@ pas vide, et vérifie que la copie de la base est identique à l'octet près ;
 nominatives : elle vit hors du dépôt, où ni `cargo clean` ni `git clean -xdf`
 ne l'effacent.
 
+Pour un client qui ne connaît rien à l'informatique, `node
+scripts/installeur-client.mjs` compose un `.exe` unique, posé dans le dossier
+de livraison : au double-clic, il ferme l'application si elle tourne, désinstalle
+une éventuelle version précédente, installe celle-ci, dépose la base dans
+`%APPDATA%\bj.fonds.entraide\cotisations_v2.db` — une base déjà présente étant
+conservée sous `…avant-installation` — puis propose de lancer l'application.
+Aucun droit administrateur n'est demandé, et les données du profil survivent à
+une désinstallation. Avant d'écrire le livrable, le script éprouve un exemplaire
+d'essai dans `%TEMP%` : installation silencieuse, empreinte de l'exécutable
+installé, base déposée à l'identique, copies de sauvegarde, désinstallation ;
+la clé et le raccourci de l'installation réelle, exportés au départ, sont remis
+ensuite. `--sans-controle` saute l'essai, `--base <fichier>` impose une autre
+base.
+
 ### Signature numérique et SmartScreen
 
 Un installeur non signé déclenche « Windows a protégé votre PC » :

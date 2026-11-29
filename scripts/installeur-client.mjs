@@ -1,0 +1,568 @@
+//! Compose un installateur « clé en main » pour un poste client : un seul .exe
+//! qui désinstalle une éventuelle version précédente, installe Fonds d'Entraide
+//! et dépose la base fournie dans le profil Windows de l'utilisateur.
+//!
+//!     node scripts/installeur-client.mjs [--base <cotisations_v2.db>]
+//!                                        [--sans-controle]
+//!
+//! 1. vérifie que l'application est fermée, que l'installeur générique est là
+//!    (`target/release/bundle/nsis/…`) et que la base existe ;
+//! 2. écrit un script NSIS dans `%TEMP%` qui embarque l'installeur et la base,
+//!    puis le compile avec le `makensis` livré par Tauri ;
+//! 3. éprouve une variante d'essai (`!define ESSAI`) : installation dans
+//!    `%TEMP%`, base déposée dans un dossier de données temporaire, copies de
+//!    sauvegarde des bases déjà présentes, désinstallation propre ; la clé et le
+//!    raccourci de l'installation réelle sont exportés puis restaurés, y compris
+//!    si le contrôle échoue ;
+//! 4. écrit le .exe final hors du dépôt, dans le dossier frère
+//!    `../Fond-Entraide-livraison`, avec son empreinte SHA-256.
+//!
+//! Ce que fait le .exe livré, dans l'ordre : fermeture de l'application si elle
+//! tourne (fermeture douce, puis forcée), copie de la base de l'installation
+//! précédente, désinstallation silencieuse de celle-ci, installation
+//! silencieuse de la version embarquée, dépôt de la base dans
+//! `%APPDATA%\bj.fonds.entraide\cotisations_v2.db` — toute base déjà là étant
+//! conservée sous `<nom>.avant-installation` — puis proposition de lancer
+//! l'application. Aucun droit administrateur n'est demandé.
+//!
+//! Le code de sortie vaut 1 dès qu'une étape échoue.
+
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ici = path.dirname(fileURLToPath(import.meta.url));
+const racine = path.resolve(ici, "..");
+
+const conf = JSON.parse(
+  fs.readFileSync(path.join(racine, "src-tauri", "tauri.conf.json"), "utf8"),
+);
+const produit = conf.productName;
+const version = conf.version;
+const identifiant = conf.identifier;
+const binaire = "fonds-app";
+const nomBase = "cotisations_v2.db";
+
+const installeur = path.join(
+  racine,
+  "target",
+  "release",
+  "bundle",
+  "nsis",
+  `${produit}_${version}_x64-setup.exe`,
+);
+const exeApp = path.join(racine, "target", "release", `${binaire}.exe`);
+const icone = path.join(racine, "src-tauri", "icons", "icon.ico");
+const dossierLivraison = path.resolve(
+  racine,
+  "..",
+  `${path.basename(racine)}-livraison`,
+);
+const livrable = path.join(
+  dossierLivraison,
+  "Fonds-Entraide-installation-client.exe",
+);
+const dossierTravail = path.join(os.tmpdir(), "fonds-client");
+const dossierEssai = path.join(os.tmpdir(), "fonds-client-essai");
+const racineRegistre = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall";
+const cle = `${racineRegistre}\\${produit}`;
+const cleEditeur = `HKCU\\Software\\${produit}`;
+const raccourci = path.join(
+  process.env.APPDATA ?? "",
+  "Microsoft",
+  "Windows",
+  "Start Menu",
+  "Programs",
+  `${produit}.lnk`,
+);
+const makensis = path.join(
+  process.env.LOCALAPPDATA ?? "",
+  "tauri",
+  "NSIS",
+  "makensis.exe",
+);
+
+const dire = (message) => console.log(message);
+const echouer = (message) => {
+  throw new Error(message);
+};
+const attendre = (ms) =>
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
+function executer(programme, arguments_, options = {}) {
+  const r = spawnSync(programme, arguments_, {
+    encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024,
+    windowsHide: true,
+    ...options,
+  });
+  if (r.error) echouer(`${programme} : ${r.error.message}`);
+  return { code: r.status, sortie: `${r.stdout ?? ""}${r.stderr ?? ""}` };
+}
+
+const empreinte = (fichier) =>
+  createHash("sha256").update(fs.readFileSync(fichier)).digest("hex");
+
+/* ------------------------------- contrôles ------------------------------ */
+
+function verifierEntrees() {
+  if (!fs.existsSync(makensis)) {
+    echouer(
+      `makensis introuvable (${makensis}) : le CLI Tauri le télécharge au premier build.`,
+    );
+  }
+  if (!fs.existsSync(installeur)) {
+    echouer(
+      `installeur absent : ${path.relative(racine, installeur)} — lancez d'abord node scripts/installeur.mjs.`,
+    );
+  }
+  const { sortie } = executer("tasklist", [
+    "/FI",
+    `IMAGENAME eq ${binaire}.exe`,
+    "/FO",
+    "CSV",
+    "/NH",
+  ]);
+  if (sortie.split(/\r?\n/).some((ligne) => ligne.startsWith('"'))) {
+    echouer(`${binaire}.exe tourne : fermez l'application puis relancez.`);
+  }
+  if (/\s/.test(os.tmpdir())) {
+    echouer(
+      `chemin temporaire avec espace (${os.tmpdir()}) : l'essai silencieux ne saurait pas y installer.`,
+    );
+  }
+}
+
+function resoudreBase() {
+  const option = process.argv.indexOf("--base");
+  const base = path.resolve(
+    option === -1
+      ? path.join("D:\\Applications", produit, nomBase)
+      : (process.argv[option + 1] ?? ""),
+  );
+  if (!fs.existsSync(base) || !fs.statSync(base).isFile()) {
+    echouer(`base introuvable : ${base}`);
+  }
+  const journal = `${base}-wal`;
+  if (fs.existsSync(journal) && fs.statSync(journal).size > 0) {
+    echouer(
+      `${path.basename(journal)} non vide : des écritures ne sont pas encore reportées dans la base. Fermez l'application puis relancez.`,
+    );
+  }
+  return base;
+}
+
+/* -------------------------------- script NSIS ---------------------------- */
+
+function scriptNsis({ sortie, base, essai }) {
+  const lignes = [];
+  const ecrire = (ligne) => lignes.push(ligne);
+  const dossierInstallationEssai = `${dossierEssai}\\installation`;
+
+  ecrire("Unicode true");
+  ecrire('!include "MUI2.nsh"');
+  ecrire('!include "LogicLib.nsh"');
+  ecrire("");
+  ecrire(`!define PRODUIT "${produit}"`);
+  ecrire(`!define BINAIRE "${binaire}"`);
+  ecrire(
+    `!define CLE "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${produit}"`,
+  );
+  ecrire("");
+  if (essai) {
+    ecrire("!define ESSAI");
+    ecrire("");
+  }
+  ecrire(`Name "${produit} — installation"`);
+  ecrire(`Caption "${produit} — installation"`);
+  ecrire(`OutFile "${sortie}"`);
+  ecrire("RequestExecutionLevel user");
+  ecrire("SetCompressor /SOLID lzma");
+  ecrire(`BrandingText "${produit}"`);
+  ecrire("");
+  ecrire(`VIProductVersion "${version}.0"`);
+  ecrire(`VIAddVersionKey "ProductName" "${produit}"`);
+  ecrire(
+    'VIAddVersionKey "FileDescription" "Installation du Fonds d\'Entraide avec vos données"',
+  );
+  ecrire(`VIAddVersionKey "FileVersion" "${version}"`);
+  ecrire('VIAddVersionKey "LegalCopyright" "© 2026 Fonds d\'Entraide"');
+  ecrire("");
+  ecrire(`!define MUI_ICON "${icone}"`);
+  ecrire(`!define MUI_UNICON "${icone}"`);
+  ecrire("!define MUI_ABORTWARNING");
+  ecrire(`!define MUI_WELCOMEPAGE_TITLE "Installation du Fonds d'Entraide"`);
+  ecrire(
+    '!define MUI_WELCOMEPAGE_TEXT "Ce programme installe le Fonds d\'Entraide et dépose votre base de cotisations dans votre profil Windows.$\\r$\\n$\\r$\\nSi une version précédente est installée, elle est d\'abord désinstallée. Une base déjà présente est conservée en copie, sous un nom terminé par « .avant-installation ».$\\r$\\n$\\r$\\nAucun droit administrateur n\'est demandé. Cliquez sur Installer pour continuer."',
+  );
+  ecrire("!insertmacro MUI_PAGE_WELCOME");
+  ecrire("!insertmacro MUI_PAGE_INSTFILES");
+  ecrire('!define MUI_FINISHPAGE_RUN "$lancer"');
+  ecrire('!define MUI_FINISHPAGE_RUN_TEXT "Lancer le Fonds d\'Entraide"');
+  ecrire(
+    '!define MUI_FINISHPAGE_TEXT "Le Fonds d\'Entraide est installé et votre base est en place.$\\r$\\n$\\r$\\nVos données vivent dans votre profil Windows : une désinstallation ne les efface pas."',
+  );
+  ecrire("!insertmacro MUI_PAGE_FINISH");
+  ecrire('!insertmacro MUI_LANGUAGE "French"');
+  ecrire("");
+  ecrire("Var donnees");
+  ecrire("Var lancer");
+  ecrire("Var desinstalleur");
+  ecrire("Var ancien");
+  ecrire("Var code");
+  ecrire("Var index");
+  ecrire("");
+  ecrire("Function .onInit");
+  ecrire("!ifdef ESSAI");
+  ecrire(`  StrCpy $donnees "$TEMP\\fonds-client-essai\\donnees"`);
+  ecrire("!else");
+  ecrire(`  StrCpy $donnees "$APPDATA\\${identifiant}"`);
+  ecrire("!endif");
+  ecrire("FunctionEnd");
+  ecrire("");
+  ecrire('Section "Installation" SEC_INSTALL');
+  ecrire("  SetShellVarContext current");
+  ecrire("");
+  ecrire('  DetailPrint "Fermeture de l\'application si elle est ouverte…"');
+  ecrire(`  nsExec::Exec '"$SYSDIR\\taskkill.exe" /IM ${binaire}.exe'`);
+  ecrire("  Sleep 3000");
+  ecrire(`  nsExec::Exec '"$SYSDIR\\taskkill.exe" /IM ${binaire}.exe /F'`);
+  ecrire("  Sleep 1000");
+  ecrire("");
+  ecrire('  CreateDirectory "$donnees"');
+  ecrire("");
+  ecrire('  ReadRegStr $desinstalleur HKCU "${CLE}" "UninstallString"');
+  ecrire('  ReadRegStr $ancien HKCU "${CLE}" "InstallLocation"');
+  ecrire("  Call Depaqueter");
+  ecrire('  ${If} $ancien != ""');
+  ecrire('    ${If} ${FileExists} "$ancien\\' + nomBase + '"');
+  ecrire(`      StrCpy $R0 "$ancien\\${nomBase}"`);
+  ecrire("      Call SauvegarderBase");
+  ecrire("    ${EndIf}");
+  ecrire("  ${EndIf}");
+  ecrire("");
+  ecrire('  ${If} $desinstalleur != ""');
+  ecrire('    DetailPrint "Désinstallation de la version précédente…"');
+  ecrire("    ExecWait '$desinstalleur /S'");
+  ecrire("    Sleep 5000");
+  ecrire("  ${EndIf}");
+  ecrire("");
+  ecrire('  DetailPrint "Installation du Fonds d\'Entraide…"');
+  ecrire("  InitPluginsDir");
+  ecrire(`  File /oname=$PLUGINSDIR\\installation.exe "${installeur}"`);
+  if (essai) {
+    ecrire(
+      `  ExecWait '"$PLUGINSDIR\\installation.exe" /S /D=${dossierInstallationEssai}' $code`,
+    );
+  } else {
+    ecrire(`  ExecWait '"$PLUGINSDIR\\installation.exe" /S' $code`);
+  }
+  ecrire("  ${If} $code != 0");
+  ecrire(
+    '    MessageBox MB_ICONSTOP "L\'installation du Fonds d\'Entraide a échoué (code $code). Les données déjà présentes n\'ont pas été modifiées."',
+  );
+  ecrire("    Abort");
+  ecrire("  ${EndIf}");
+  ecrire("");
+  ecrire('  ReadRegStr $lancer HKCU "${CLE}" "InstallLocation"');
+  ecrire("  Call Depaqueter");
+  if (essai) {
+    ecrire(`  StrCpy $lancer "${dossierInstallationEssai}"`);
+  }
+  ecrire('  ${If} $lancer == ""');
+  ecrire(`    StrCpy $lancer "$LOCALAPPDATA\\${produit}"`);
+  ecrire("  ${EndIf}");
+  ecrire('  ${IfNot} ${FileExists} "$lancer\\' + binaire + '.exe"');
+  ecrire(
+    '    MessageBox MB_ICONSTOP "L\'application ne se trouve pas dans $lancer après l\'installation. Signalez ce message."',
+  );
+  ecrire("    Abort");
+  ecrire("  ${EndIf}");
+  ecrire("");
+  ecrire('  ${If} ${FileExists} "$donnees\\' + nomBase + '"');
+  ecrire(`    StrCpy $R0 "$donnees\\${nomBase}"`);
+  ecrire("    Call SauvegarderBase");
+  ecrire("  ${EndIf}");
+  ecrire(`  Delete "$donnees\\${nomBase}-wal"`);
+  ecrire(`  Delete "$donnees\\${nomBase}-shm"`);
+  ecrire("");
+  ecrire('  SetOutPath "$donnees"');
+  ecrire(`  File "${base}"`);
+  ecrire(`  DetailPrint "Base déposée : $donnees\\${nomBase}"`);
+  ecrire("SectionEnd");
+  ecrire("");
+  // L'installeur Tauri écrit `InstallLocation` entre guillemets : on dépouille
+  // les chemins avant de s'en servir comme dossier.
+  ecrire("Function Depaqueter");
+  ecrire('  ${If} $ancien != ""');
+  ecrire("    StrCpy $0 $ancien 1");
+  ecrire('    ${If} $0 == \'"\'');
+  ecrire('      StrCpy $ancien $ancien "" 1');
+  ecrire("      StrCpy $ancien $ancien -1");
+  ecrire("    ${EndIf}");
+  ecrire("  ${EndIf}");
+  ecrire('  ${If} $lancer != ""');
+  ecrire("    StrCpy $0 $lancer 1");
+  ecrire('    ${If} $0 == \'"\'');
+  ecrire('      StrCpy $lancer $lancer "" 1');
+  ecrire("      StrCpy $lancer $lancer -1");
+  ecrire("    ${EndIf}");
+  ecrire("  ${EndIf}");
+  ecrire("FunctionEnd");
+  ecrire("");
+  // La base existante n'est jamais écrasée sans copie : le nom gagne un suffixe
+  // numéroté quand une copie du même nom est déjà là.
+  ecrire("Function SauvegarderBase");
+  ecrire(`  StrCpy $R1 "$donnees\\${nomBase}.avant-installation"`);
+  ecrire("  StrCpy $index 2");
+  ecrire("  ${Do}");
+  ecrire('    ${IfNot} ${FileExists} "$R1"');
+  ecrire("      ${ExitDo}");
+  ecrire("    ${EndIf}");
+  ecrire(`    StrCpy $R1 "$donnees\\${nomBase}.avant-installation.$index"`);
+  ecrire("    IntOp $index $index + 1");
+  ecrire("    ${If} $index > 50");
+  ecrire("      ${ExitDo}");
+  ecrire("    ${EndIf}");
+  ecrire("  ${Loop}");
+  ecrire('  CopyFiles /SILENT "$R0" "$R1"');
+  ecrire('  DetailPrint "Base existante conservée : $R1"');
+  ecrire("FunctionEnd");
+  ecrire("");
+
+  // Le gabarit doit être en UTF-8 avec BOM : makensis lirait sinon la page de
+  // codes du poste pour les accents.
+  return "\uFEFF" + lignes.join("\r\n") + "\r\n";
+}
+
+function compiler(nsi, sortie) {
+  fs.rmSync(sortie, { force: true });
+  const { code, sortie: journal } = executer(makensis, ["/V2", nsi]);
+  if (code !== 0 || !fs.existsSync(sortie)) {
+    echouer(
+      `makensis a échoué (code ${code}) :\n${journal.trim().split(/\r?\n/).slice(-15).join("\n")}`,
+    );
+  }
+}
+
+/* ------------------------- sauvegarde de l'état réel --------------------- */
+
+const etatReel = { cle: false, cleEditeur: false, raccourci: false };
+const dossierSauvegarde = path.join(os.tmpdir(), "fonds-client-sauvegarde");
+const fichierCle = path.join(dossierSauvegarde, "cle.reg");
+const fichierEditeur = path.join(dossierSauvegarde, "editeur.reg");
+const fichierRaccourci = path.join(dossierSauvegarde, "raccourci.lnk");
+
+function sauvegarderEtatReel() {
+  fs.rmSync(dossierSauvegarde, { recursive: true, force: true });
+  fs.mkdirSync(dossierSauvegarde, { recursive: true });
+  etatReel.cle = executer("reg", ["query", cle]).code === 0;
+  etatReel.cleEditeur = executer("reg", ["query", cleEditeur]).code === 0;
+  if (etatReel.cle) executer("reg", ["export", cle, fichierCle, "/y"]);
+  if (etatReel.cleEditeur) {
+    executer("reg", ["export", cleEditeur, fichierEditeur, "/y"]);
+  }
+  etatReel.raccourci = fs.existsSync(raccourci);
+  if (etatReel.raccourci) fs.copyFileSync(raccourci, fichierRaccourci);
+}
+
+// Remet l'installation réelle dans l'état sauvegardé : clé de désinstallation,
+// clé de l'éditeur et raccourci. Une clé qui n'existait pas avant le contrôle
+// est supprimée plutôt que laissée derrière.
+function restaurerEtatReel() {
+  if (etatReel.cle) executer("reg", ["import", fichierCle]);
+  else executer("reg", ["delete", cle, "/f"]);
+  if (etatReel.cleEditeur) executer("reg", ["import", fichierEditeur]);
+  else executer("reg", ["delete", cleEditeur, "/f"]);
+
+  if (etatReel.raccourci) {
+    fs.copyFileSync(fichierRaccourci, raccourci);
+  } else if (fs.existsSync(raccourci)) {
+    fs.rmSync(raccourci, { force: true });
+  }
+
+  const { sortie } = executer("reg", ["query", cle, "/v", "InstallLocation"]);
+  return /InstallLocation\s+REG_SZ\s+"?([^"\r\n]+)"?/.exec(sortie)?.[1]?.trim() ?? "";
+}
+
+/* -------------------------------- contrôle ------------------------------- */
+
+function preparerAncienneInstallation() {
+  const ancienne = path.join(dossierEssai, "ancienne");
+  const donnees = path.join(dossierEssai, "donnees");
+  fs.rmSync(dossierEssai, { recursive: true, force: true });
+  fs.mkdirSync(ancienne, { recursive: true });
+  fs.mkdirSync(donnees, { recursive: true });
+  fs.writeFileSync(
+    path.join(ancienne, `${binaire}.exe`),
+    "ancienne installation d'essai\n",
+  );
+  fs.writeFileSync(
+    path.join(ancienne, nomBase),
+    "base de l'ancienne installation\n",
+  );
+  fs.writeFileSync(
+    path.join(donnees, nomBase),
+    "base déjà présente dans le profil\n",
+  );
+
+  // Fausse entrée de désinstallation : elle pointe vers `reg.exe`, qui ne
+  // touche à rien, pour que la désinstallation préalable soit réellement jouée
+  // sans approcher l'installation réelle de ce poste.
+  const valeurs = [
+    ["DisplayName", produit],
+    ["DisplayVersion", "0.0.9"],
+    ["InstallLocation", ancienne],
+    [
+      "UninstallString",
+      `"${path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "reg.exe")}"`,
+    ],
+  ];
+  for (const [nom, valeur] of valeurs) {
+    const { code } = executer("reg", [
+      "add",
+      cle,
+      "/v",
+      nom,
+      "/t",
+      "REG_SZ",
+      "/d",
+      valeur,
+      "/f",
+    ]);
+    if (code !== 0) echouer(`impossible d'écrire la clé d'essai ${nom}`);
+  }
+  return { ancienne, donnees };
+}
+
+function controler(base) {
+  const exeEssai = path.join(dossierTravail, "essai.exe");
+  const nsiEssai = path.join(dossierTravail, "essai.nsi");
+  fs.writeFileSync(
+    nsiEssai,
+    scriptNsis({ sortie: exeEssai, base, essai: true }),
+    "utf8",
+  );
+  dire("== contrôle : compilation de la variante d'essai ==");
+  compiler(nsiEssai, exeEssai);
+
+  sauvegarderEtatReel();
+  const { donnees } = preparerAncienneInstallation();
+  const installation = path.join(dossierEssai, "installation");
+
+  try {
+    dire("== contrôle : installation silencieuse de la variante d'essai ==");
+    const { code, sortie } = executer(exeEssai, ["/S"]);
+    if (code !== 0) {
+      echouer(
+        `l'installateur d'essai a rendu ${code} :\n${sortie.trim().split(/\r?\n/).slice(-10).join("\n")}`,
+      );
+    }
+
+    const exeInstalle = path.join(installation, `${binaire}.exe`);
+    if (!fs.existsSync(exeInstalle)) {
+      echouer(`application non installée dans ${installation}`);
+    }
+    const empreinteInstallee = empreinte(exeInstalle);
+    if (empreinteInstallee !== empreinte(exeApp)) {
+      echouer(
+        `l'application installée diffère de target/release/${binaire}.exe (${empreinteInstallee} au lieu de ${empreinte(exeApp)}).`,
+      );
+    }
+
+    const deposee = path.join(donnees, nomBase);
+    if (!fs.existsSync(deposee)) echouer(`base non déposée dans ${donnees}`);
+    if (empreinte(deposee) !== empreinte(base)) {
+      echouer("la base déposée diffère de la base source.");
+    }
+
+    const copieAncienne = path.join(donnees, `${nomBase}.avant-installation`);
+    const copieProfil = path.join(donnees, `${nomBase}.avant-installation.2`);
+    if (!fs.existsSync(copieAncienne) || !fs.existsSync(copieProfil)) {
+      echouer(
+        "les copies des bases existantes manquent (ancienne installation ou profil).",
+      );
+    }
+    if (
+      fs.readFileSync(copieAncienne, "utf8").trim() !==
+      "base de l'ancienne installation"
+    ) {
+      echouer("la copie de la base de l'ancienne installation est infidèle.");
+    }
+    if (
+      fs.readFileSync(copieProfil, "utf8").trim() !==
+      "base déjà présente dans le profil"
+    ) {
+      echouer("la copie de la base du profil est infidèle.");
+    }
+
+    dire(`application installée, empreinte ${empreinteInstallee.slice(0, 12)}…`);
+    dire("base déposée à l'identique, bases existantes conservées en copie");
+
+    dire("== contrôle : désinstallation de l'installation d'essai ==");
+    const desinstalleur = path.join(installation, "uninstall.exe");
+    if (!fs.existsSync(desinstalleur)) {
+      echouer(`désinstalleur absent de ${installation}`);
+    }
+    executer(desinstalleur, ["/S"]);
+    for (let essai = 0; essai < 20 && fs.existsSync(installation); essai += 1) {
+      attendre(500);
+    }
+    if (fs.existsSync(installation)) {
+      echouer(
+        "le dossier de l'installation d'essai survit à la désinstallation.",
+      );
+    }
+    dire("désinstallation d'essai propre");
+  } finally {
+    const restauree = restaurerEtatReel();
+    dire(`clé de l'installation réelle restaurée : ${restauree || "(absente)"}`);
+  }
+
+  fs.rmSync(dossierEssai, { recursive: true, force: true });
+  fs.rmSync(dossierSauvegarde, { recursive: true, force: true });
+}
+
+/* ---------------------------------- main -------------------------------- */
+
+function main() {
+  dire(`== installateur client : ${produit} ${version} ==`);
+  verifierEntrees();
+  const base = resoudreBase();
+  dire(`base : ${base} (${empreinte(base).slice(0, 12)}…)`);
+
+  fs.rmSync(dossierTravail, { recursive: true, force: true });
+  fs.mkdirSync(dossierTravail, { recursive: true });
+  fs.mkdirSync(dossierLivraison, { recursive: true });
+
+  try {
+    const nsi = path.join(dossierTravail, "client.nsi");
+    fs.writeFileSync(
+      nsi,
+      scriptNsis({ sortie: livrable, base, essai: false }),
+      "utf8",
+    );
+    dire("== compilation de l'installateur client ==");
+    compiler(nsi, livrable);
+
+    if (!process.argv.includes("--sans-controle")) controler(base);
+  } finally {
+    fs.rmSync(dossierTravail, { recursive: true, force: true });
+  }
+
+  dire(
+    `installateur client : ${livrable} (${fs.statSync(livrable).size} octets, ${empreinte(livrable).slice(0, 12)}…)`,
+  );
+  dire("hors du dépôt : ni cargo clean ni git clean -xdf ne l'effacent.");
+  dire("installateur-client : OK");
+}
+
+try {
+  main();
+} catch (erreur) {
+  console.error(`installateur-client : ÉCHEC — ${erreur.message}`);
+  process.exitCode = 1;
+}

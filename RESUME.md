@@ -5,7 +5,7 @@
 > prochaines étapes. La documentation de l'ancienne version Python est archivée
 > dans `docs/historique/`.
 >
-> Dernière mise à jour : 28 novembre 2026.
+> Dernière mise à jour : 29 novembre 2026.
 
 ## 1. Le projet en une phrase
 
@@ -63,6 +63,7 @@ de 54 feuilles.
 | `scripts/verifier.sh` | Enchaîne fmt, clippy, base de test, tests et fumée UI (`./scripts/verifier.sh`) |
 | `scripts/installeur.mjs` | Régénère l'installeur NSIS, correctif `utils.nsh` compris, et le contrôle (`node scripts/installeur.mjs`) |
 | `scripts/archive-livraison.mjs` | Compose l'archive « poste-neuf » — installeur, base réelle, `LISEZ-MOI` et empreintes — dans `D:\Documents\Dev\FreeBuff_Rust\Fond-Entraide-livraison`, hors du dépôt (`node scripts/archive-livraison.mjs`) |
+| `scripts/installeur-client.mjs` | Compose l'installateur « clé en main » d'un poste client — désinstallation préalable, installation, base déposée dans le profil — auprès de l'archive, et l'éprouve dans `%TEMP%` (`node scripts/installeur-client.mjs`) |
 | `tests/ui/fumee.mjs` | Test de fumée de l'interface avec un faux DOM |
 | `GUIDE_UTILISATEUR.md` | Mode d'emploi du caissier (source du guide intégré) |
 | `docs/historique/` | Documents de la version Python et de la migration |
@@ -368,6 +369,24 @@ les noms et les deux empreintes justes, et donne `%APPDATA%\bj.fonds.entraide`,
 conforme à l'identifiant `bj.fonds.entraide` de `src-tauri/tauri.conf.json`, ou
 le dossier d'installation comme second emplacement. Le dossier temporaire a été
 supprimé ensuite : cette vérification n'écrit rien dans le dépôt.
+
+Le 29 novembre : `scripts/installeur-client.mjs` compose un installateur « clé
+en main » pour un poste client. Le .exe livré, écrit dans le dossier frère, ferme
+l'application (fermeture douce puis forcée), copie la
+base de l'installation précédente, exécute son désinstalleur en silencieux,
+installe la version embarquée, dépose la base dans
+`%APPDATA%\bj.fonds.entraide\cotisations_v2.db` — une base déjà présente
+restant sous `<nom>.avant-installation` — puis propose de lancer l'application ;
+aucun droit administrateur n'est demandé. Tauri ne passe pas par sa page de
+réinstallation en mode silencieux : la désinstallation préalable est donc bien
+faite par l'enveloppe. Éprouvé : variante d'essai installée dans `%TEMP%`,
+exécutable installé de même empreinte que `target/release/fonds-app.exe`, base
+déposée à l'identique, deux copies de sauvegarde (ancienne installation et
+profil) fidèles, désinstallation propre, clé et raccourci réels restaurés.
+Livrable : `Fonds-Entraide-installation-client.exe`, 2 963 211 octets,
+`cfd67ee6…`. Le dossier de livraison ne garde que ce .exe : l'archive
+`Fonds-Entraide-poste-neuf.zip` y a été retirée le 29 novembre (elle se régénère
+par `node scripts/archive-livraison.mjs`).
 
 Restent des décisions optionnelles :
 
