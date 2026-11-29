@@ -13,7 +13,9 @@
 //!    `%TEMP%`, base déposée dans un dossier de données temporaire, copies de
 //!    sauvegarde des bases déjà présentes, désinstallation propre ; la clé et le
 //!    raccourci de l'installation réelle sont exportés puis restaurés, y compris
-//!    si le contrôle échoue ;
+//!    si le contrôle échoue — le raccourci seulement si sa cible existe encore,
+//!    pour ne pas entretenir un lien mort (sortie : « restauré » ou « NON
+//!    restauré : sa cible … n'existe plus ») ;
 //! 4. écrit le .exe final hors du dépôt, dans le dossier frère
 //!    `../Fond-Entraide-livraison`, avec son empreinte SHA-256, et la notice
 //!    `LISEZ-MOI-installation-client.txt` à côté de lui — le dossier de
@@ -111,6 +113,9 @@ function executer(programme, arguments_, options = {}) {
 
 const empreinte = (fichier) =>
   createHash("sha256").update(fs.readFileSync(fichier)).digest("hex");
+
+// Chaîne PowerShell entre guillemets simples, apostrophes doublées.
+const ps = (texte) => `'${texte.replace(/'/g, "''")}'`;
 
 /* ------------------------------- contrôles ------------------------------ */
 
@@ -419,11 +424,42 @@ function ecrireNotice() {
 
 /* ------------------------- sauvegarde de l'état réel --------------------- */
 
-const etatReel = { cle: false, cleEditeur: false, raccourci: false };
+const etatReel = {
+  cle: false,
+  cleEditeur: false,
+  raccourci: false,
+  cibleRaccourci: "",
+};
 const dossierSauvegarde = path.join(os.tmpdir(), "fonds-client-sauvegarde");
 const fichierCle = path.join(dossierSauvegarde, "cle.reg");
 const fichierEditeur = path.join(dossierSauvegarde, "editeur.reg");
 const fichierRaccourci = path.join(dossierSauvegarde, "raccourci.lnk");
+
+// Cible d'un raccourci `.lnk` : le format binaire est pénible à lire à la main,
+// et PowerShell est déjà là — comme dans `scripts/installeur.mjs`.
+function cibleDuRaccourci(fichier) {
+  const script = path.join(os.tmpdir(), "fonds-client-cible.ps1");
+  fs.writeFileSync(
+    script,
+    [
+      "$ErrorActionPreference = 'Stop'",
+      `$lien = ${ps(fichier)}`,
+      "(New-Object -ComObject WScript.Shell).CreateShortcut($lien).TargetPath",
+    ].join("\r\n") + "\r\n",
+  );
+  try {
+    const { code, sortie } = executer("powershell.exe", [
+      "-NoProfile",
+      "-ExecutionPolicy",
+      "Bypass",
+      "-File",
+      script,
+    ]);
+    return code === 0 ? sortie.trim() : "";
+  } finally {
+    fs.rmSync(script, { force: true });
+  }
+}
 
 function sauvegarderEtatReel() {
   fs.rmSync(dossierSauvegarde, { recursive: true, force: true });
@@ -435,26 +471,43 @@ function sauvegarderEtatReel() {
     executer("reg", ["export", cleEditeur, fichierEditeur, "/y"]);
   }
   etatReel.raccourci = fs.existsSync(raccourci);
-  if (etatReel.raccourci) fs.copyFileSync(raccourci, fichierRaccourci);
+  if (etatReel.raccourci) {
+    fs.copyFileSync(raccourci, fichierRaccourci);
+    etatReel.cibleRaccourci = cibleDuRaccourci(raccourci);
+  }
 }
 
 // Remet l'installation réelle dans l'état sauvegardé : clé de désinstallation,
 // clé de l'éditeur et raccourci. Une clé qui n'existait pas avant le contrôle
-// est supprimée plutôt que laissée derrière.
+// est supprimée plutôt que laissée derrière. Le raccourci n'est remis que si sa
+// cible existe encore : un `.lnk` vers un dossier d'essai effacé ne serait
+// qu'un lien mort entretenu d'un contrôle à l'autre.
 function restaurerEtatReel() {
   if (etatReel.cle) executer("reg", ["import", fichierCle]);
   else executer("reg", ["delete", cle, "/f"]);
   if (etatReel.cleEditeur) executer("reg", ["import", fichierEditeur]);
   else executer("reg", ["delete", cleEditeur, "/f"]);
 
-  if (etatReel.raccourci) {
+  let messageRaccourci;
+  if (!etatReel.raccourci) {
+    if (fs.existsSync(raccourci)) fs.rmSync(raccourci, { force: true });
+    messageRaccourci =
+      "raccourci du menu Démarrer : aucun avant le contrôle, rien à restaurer";
+  } else if (etatReel.cibleRaccourci && fs.existsSync(etatReel.cibleRaccourci)) {
     fs.copyFileSync(fichierRaccourci, raccourci);
-  } else if (fs.existsSync(raccourci)) {
-    fs.rmSync(raccourci, { force: true });
+    messageRaccourci = `raccourci du menu Démarrer restauré : ${
+      etatReel.cibleRaccourci
+    }`;
+  } else {
+    messageRaccourci = `raccourci du menu Démarrer NON restauré : sa cible ${
+      etatReel.cibleRaccourci || "(illisible)"
+    } n'existe plus`;
   }
 
   const { sortie } = executer("reg", ["query", cle, "/v", "InstallLocation"]);
-  return /InstallLocation\s+REG_SZ\s+"?([^"\r\n]+)"?/.exec(sortie)?.[1]?.trim() ?? "";
+  const emplacement =
+    /InstallLocation\s+REG_SZ\s+"?([^"\r\n]+)"?/.exec(sortie)?.[1]?.trim() ?? "";
+  return { emplacement, raccourci: messageRaccourci };
 }
 
 /* -------------------------------- contrôle ------------------------------- */
@@ -588,7 +641,10 @@ function controler(base) {
     dire("désinstallation d'essai propre");
   } finally {
     const restauree = restaurerEtatReel();
-    dire(`clé de l'installation réelle restaurée : ${restauree || "(absente)"}`);
+    dire(
+      `clé de l'installation réelle restaurée : ${restauree.emplacement || "(absente)"}`,
+    );
+    dire(restauree.raccourci);
   }
 
   fs.rmSync(dossierEssai, { recursive: true, force: true });
